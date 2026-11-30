@@ -3,7 +3,6 @@ import { createRouter, createWebHistory } from 'vue-router'
 import oblectoClient from '@/oblectoClient'
 
 const HomeView = () => import('@/views/HomeView.vue')
-const DiscoverView = () => import('@/views/DiscoverView.vue')
 const LibraryView = () => import('@/views/LibraryView.vue')
 const SearchView = () => import('@/views/SearchView.vue')
 const LoginView = () => import('@/views/LoginView.vue')
@@ -64,9 +63,7 @@ const router = createRouter({
     },
     {
       path: '/discover',
-      name: 'Discover',
-      component: DiscoverView,
-      meta: { requiresAuth: true, title: 'Discover' }
+      redirect: { name: 'Main' }
     },
     {
       path: '/library/:mediaType(movies|series)',

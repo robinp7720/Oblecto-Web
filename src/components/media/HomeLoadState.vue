@@ -1,11 +1,11 @@
 <template>
   <div
-    v-if="loading || hasError"
+    v-if="mediaStore.home.loading || failed.length"
     class="section-status"
     aria-live="polite"
   >
     <p
-      v-if="loading && hasContent"
+      v-if="mediaStore.home.loading && hasContent"
       role="status"
     >
       Loading more titles…
@@ -29,15 +29,11 @@
 <script setup>
 import { computed } from 'vue'
 import { useMediaStore } from '@/stores/media'
-const props = defineProps({ ids: { type: Array, default: null } })
 const mediaStore = useMediaStore()
-const sections = computed(() => Object.fromEntries(Object.entries(mediaStore.home.sections).filter(([id]) => !props.ids || props.ids.includes(id))))
-const failed = computed(() => Object.entries(sections.value).filter(([, section]) => section.error))
-const hasError = computed(() => failed.value.length > 0)
-const loading = computed(() => Object.values(sections.value).some(section => section.loading))
+const failed = computed(() => Object.entries(mediaStore.home.sections).filter(([, section]) => section.error))
 // "More" only once something is on screen; before that the page shows its own
 // first-load state.
-const hasContent = computed(() => Object.values(sections.value).some(section => section.items?.length))
+const hasContent = computed(() => mediaStore.home.rails.length > 0)
 function retry () {
   for (const [id] of failed.value) mediaStore.loadHome(id)
 }

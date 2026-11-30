@@ -34,12 +34,6 @@
         >
           Movies
         </RouterLink>
-        <RouterLink
-          :to="{ name: 'Discover' }"
-          class="nav-link"
-        >
-          Discover
-        </RouterLink>
       </nav>
       <form
         class="search-form"

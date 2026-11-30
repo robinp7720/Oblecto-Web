@@ -63,7 +63,7 @@
       <p>Finding your next great watch…</p>
     </div>
     <section
-      v-else-if="!homePending && !homeError && !homeRails.length"
+      v-else-if="!homePending && !mediaStore.home.error && !mediaStore.home.rails.length"
       class="welcome"
     >
       <span class="eyebrow">MAKE YOURSELF AT HOME</span>
@@ -86,9 +86,9 @@
       class="home-shelves"
       :class="{ 'with-hero': spotlight }"
     >
-      <HomeLoadState :ids="homeIds" />
+      <HomeLoadState />
       <MediaShelf
-        v-for="section in homeRails"
+        v-for="section in mediaStore.home.rails"
         :key="section.id"
         :title="section.title"
         :type="section.type"
@@ -118,13 +118,10 @@ const store = useAppStore()
 const heroFailed = ref(false)
 const heroLoaded = ref(false)
 const heroFallback = ref(false)
-const homeIds = ['continue-movies', 'continue-episodes', 'next-episodes', 'recent-movies', 'recent-series', 'recent-episodes', 'sets']
-const homePending = computed(() => !Object.keys(mediaStore.home.sections).length || homeIds.some(id => mediaStore.home.sections[id]?.loading))
-const homeError = computed(() => homeIds.some(id => mediaStore.home.sections[id]?.error))
-const homeRails = computed(() => mediaStore.home.rails.filter(section => homeIds.includes(section.id) || section.id.startsWith('set-')))
+const homePending = computed(() => !Object.keys(mediaStore.home.sections).length || mediaStore.home.loading)
 // Back on Home with its rows already loaded, refresh them quietly instead of
 // announcing a load over shelves that are already on screen.
-onMounted(() => { mediaStore.loadHome(null, { silent: homeIds.some(id => mediaStore.home.sections[id]?.settled) }) })
+onMounted(() => { mediaStore.loadHome(null, { silent: Object.values(mediaStore.home.sections).some(section => section.settled) }) })
 const spotlight = computed(() => {
   const value = mediaStore.home.spotlight
   return value ? { ...value, item: mediaStore.withProgress(value.type, value.item) } : null
