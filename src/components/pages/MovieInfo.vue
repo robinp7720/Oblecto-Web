@@ -26,7 +26,7 @@
         :title="movie.movieName || 'Untitled movie'"
         :subtitle="subtitle"
         :overview="movie.overview || ''"
-        :backdrop="artwork('fanart')"
+        :backdrop="fanart"
         :back-to="{ name: 'Library', params: { mediaType: 'movies' } }"
         back-label="Movies"
       >
@@ -314,7 +314,7 @@ const metadata = computed(() => {
     { label: 'Popularity', value: Number(data.popularity) > 0 ? String(Math.round(data.popularity * 10) / 10) : null }
   ].filter(entry => entry.value)
 })
-function artwork (variant) { return media.artworkUrl(store.host, 'movie', movie.value?.id, variant) }
+const fanart = computed(() => media.artworkUrl(store.host, 'movie', movie.value?.id, 'fanart', 'original'))
 function updateWatchState (track) { movie.value = { ...movie.value, TrackMovies: [track] } }
 function updateUserState (update) { movie.value = { ...movie.value, userState: { ...movie.value.userState, ...update } } }
 </script>

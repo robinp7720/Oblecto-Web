@@ -96,10 +96,15 @@ export const useMediaStore = defineStore('media', {
       const track = this.trackFor(type, item)
       return track ? { ...item, [type === 'movie' ? 'TrackMovies' : 'TrackEpisodes']: [track] } : item
     },
-    artworkUrl (host, type, id, variant) {
+    artworkUrl (host, type, id, variant, size) {
       const url = imageUrl(host, type, id, variant)
+      if (!url) return ''
+      const params = new URLSearchParams()
+      if (size) params.set('size', size)
       const version = this.artworkVersions[`${type}:${id}`]
-      return version && url ? `${url}?v=${version}` : url
+      if (version) params.set('v', version)
+      const query = params.toString()
+      return query ? `${url}?${query}` : url
     },
     applyProgress ({ type, id, track }, { persisted = false } = {}) {
       if (!['movie', 'episode'].includes(type) || id == null || !track) return

@@ -292,7 +292,7 @@ const seriesRoute = computed(() => seriesId.value ? {
   params: { seriesId: seriesId.value },
   query: episode.value?.airedSeason != null ? { season: episode.value.airedSeason } : {}
 } : { name: 'Library', params: { mediaType: 'series' } })
-const banner = computed(() => media.artworkUrl(store.host, 'episode', episode.value?.id, 'banner'))
+const banner = computed(() => media.artworkUrl(store.host, 'episode', episode.value?.id, 'banner', 'original'))
 const poster = computed(() => seriesId.value ? media.artworkUrl(store.host, 'series', seriesId.value, 'poster') : '')
 const capabilities = computed(() => mediaCapabilities(episode.value?.Files || []))
 const subtitle = computed(() => {

@@ -30,8 +30,7 @@
         :overview="show.overview || ''"
         :genres="normalizeGenres(show.genre || show.genres)"
         :backdrop="fanart"
-        :fallback-backdrop="poster"
-        :poster="poster"
+        :fallback-backdrop="fallbackPoster"
         :back-to="{ name: 'Library', params: { mediaType: 'series' } }"
         back-label="TV Shows"
       >
@@ -349,8 +348,8 @@ const providerLinks = computed(() => tvProviderLinks('series', show.value))
 function updateUserState (state) { show.value = { ...show.value, userState: { ...show.value.userState, ...state } } }
 function updateSeasonWatch (rows) { for (const row of rows) updateEpisodeWatch(row.id, row.track) }
 const collections = computed(() => sets.value.filter(set => (set.Series || set.series)?.length))
-const fanart = computed(() => media.artworkUrl(store.host, 'series', show.value?.id, 'fanart'))
-const poster = computed(() => media.artworkUrl(store.host, 'series', show.value?.id, 'poster'))
+const fanart = computed(() => media.artworkUrl(store.host, 'series', show.value?.id, 'fanart', 'original'))
+const fallbackPoster = computed(() => media.artworkUrl(store.host, 'series', show.value?.id, 'poster', 'original'))
 const subtitle = computed(() => [formatYear(show.value?.firstAired), show.value?.status, ratingLabel(show.value)].filter(Boolean).join(' · '))
 const creators = computed(() => (show.value?.credits?.crew || []).filter(credit => credit.roles?.some(role => role.job === 'Creator')))
 function groupEpisodes (values) {

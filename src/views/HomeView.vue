@@ -131,14 +131,18 @@ const spotlightSubtitle = computed(() => spotlight.value ? subtitleForItem(spotl
 const spotlightOverview = computed(() => spotlight.value?.item?.overview || 'Settle in and discover something great from your collection.')
 const heroLabel = computed(() => ({ resume: 'CONTINUE WATCHING', next: 'UP NEXT', new: 'NEW IN YOUR LIBRARY' })[spotlight.value?.context] || 'IN YOUR LIBRARY')
 const heroCaption = computed(() => spotlight.value?.type === 'episode' ? spotlight.value.item.Series?.seriesName || 'EPISODE' : 'IN YOUR LIBRARY')
-const heroPrimaryImage = computed(() => spotlight.value ? mediaStore.artworkUrl(store.host, spotlight.value.type, spotlight.value.item.id, spotlight.value.type === 'episode' ? 'banner' : 'fanart') : '')
+const heroPrimaryImage = computed(() => {
+  if (!spotlight.value) return ''
+  const { type, item } = spotlight.value
+  return mediaStore.artworkUrl(store.host, type, item.id, type === 'episode' ? 'banner' : 'fanart', 'original')
+})
 const heroSecondaryImage = computed(() => {
   if (!spotlight.value) return ''
   if (spotlight.value.type === 'episode') {
     const seriesId = spotlight.value.item.Series?.id || spotlight.value.item.seriesId
-    return seriesId ? mediaStore.artworkUrl(store.host, 'series', seriesId, 'poster') : ''
+    return seriesId ? mediaStore.artworkUrl(store.host, 'series', seriesId, 'poster', 'original') : ''
   }
-  return mediaStore.artworkUrl(store.host, spotlight.value.type, spotlight.value.item.id, 'poster')
+  return mediaStore.artworkUrl(store.host, spotlight.value.type, spotlight.value.item.id, 'poster', 'original')
 })
 const heroImage = computed(() => heroFallback.value ? heroSecondaryImage.value : heroPrimaryImage.value)
 watch(() => `${spotlight.value?.type}:${spotlight.value?.item?.id}`, () => { heroFallback.value = false; heroFailed.value = false })
