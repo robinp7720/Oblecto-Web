@@ -25,6 +25,7 @@ export const groups = [
     id: 'library',
     items: [
       { name: 'SettingsLibraries', permission: 'libraries.manage' },
+      { name: 'StorageUsage', permission: 'libraries.manage' },
       { name: 'SettingsSets', permission: 'libraries.manage' },
       { name: 'IndexerSettings', permission: 'settings.manage' },
       { name: 'MetadataSettings', permission: 'settings.manage' },

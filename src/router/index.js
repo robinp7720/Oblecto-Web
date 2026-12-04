@@ -138,6 +138,7 @@ const router = createRouter({
       component: SettingsView,
       meta: { requiresAuth: true },
       children: [
+        { path: 'storage', name: 'StorageUsage', component: () => import('@/components/settings/StorageUsage.vue') },
         { path: 'statistics', name: 'ServerStatistics', component: StatisticsView, props: { admin: true } },
         {
           path: '',

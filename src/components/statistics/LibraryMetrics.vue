@@ -5,13 +5,14 @@
       :key="metric.key"
     >
       <dt>{{ metric.label }}</dt>
-      <dd>{{ metric.key === 'localBytes' ? bytes(library[metric.key]) : number(library[metric.key]) }}</dd>
+      <dd>{{ metric.key === 'localBytes' ? formatBytes(library[metric.key]) : number(library[metric.key]) }}</dd>
     </div>
   </dl>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import { formatBytes } from '@/utils/media'
 const props = defineProps({ library: { type: Object, required: true } })
 const metrics = computed(() => [
   ...(props.library.type === 'movies'
@@ -23,11 +24,6 @@ const metrics = computed(() => [
   { key: 'problematicFiles', label: 'Problem files' }
 ])
 const number = value => Number(value || 0).toLocaleString()
-function bytes (value) {
-  const size = Number(value || 0)
-  const unit = size > 0 ? Math.min(5, Math.floor(Math.log(size) / Math.log(1024))) : 0
-  return `${(size / 1024 ** unit).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'][unit]}`
-}
 </script>
 
 <style scoped lang="sass">

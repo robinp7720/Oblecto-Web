@@ -180,6 +180,12 @@ export function formatStreamLabel (stream, type) {
   return [...new Set([streamLanguage(stream) || 'Unknown language', title, ...details, disposition('default') ? 'Default' : ''].filter(Boolean))].join(' · ')
 }
 
+export function formatBytes (value) {
+  const size = Number(value || 0)
+  const unit = size > 0 ? Math.min(5, Math.floor(Math.log(size) / Math.log(1024))) : 0
+  return `${(size / 1024 ** unit).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'][unit]}`
+}
+
 function formatSize (bytes) {
   const size = Number(bytes)
   if (!Number.isFinite(size) || size <= 0) return ''

@@ -18,6 +18,7 @@
       "network": "Network"
     },
     "pages": {
+      "StorageUsage": { "label": "Storage usage", "description": "Explore the space used by indexed movies, series and episodes on this server." },
       "ServerStatistics": { "label": "Statistics", "description": "Viewing history, library inventory and playback health." },
       "AccountProfile": {
         "label": "Profile",
