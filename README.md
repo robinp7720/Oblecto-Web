@@ -1,34 +1,53 @@
-# Oblecto Vue.js frontend
+# Oblecto-Web
 
-A frontend for Oblecto, an open source media server, which can be found here: [https://github.com/robinp7720/Oblecto]
+Oblecto-Web is the browser client for the [Oblecto media server](https://github.com/robinp7720/Oblecto). Open `/web/` on your server and sign in to browse your movies and TV shows, resume playback, or send a title to another connected device.
 
-## Build Setup
+## Screenshots
 
-Oblecto-Web is a Vue 3 + Vite app. It is normally built from the Oblecto repository with `npm run build:web`, and Oblecto serves it at `/web/`.
+These screenshots show a sample library.
 
-To work on it on its own:
+**Home** puts your most recently watched unfinished title in the spotlight. When you’re caught up, it features the next episode or a recent addition to your library.
+
+![Home featuring Return of the Jedi above the Recently Added Movies shelf](images/screenshots/home.jpg)
+
+**Movies** lets you narrow the catalog by genre, person, library, or watch state. Choose **Watchlist** to find titles you’ve saved for later. The same filters are available under **TV Shows**.
+
+![Movie library with poster artwork, saved lists, and catalog filters](images/screenshots/movies.jpg)
+
+**Episode details** show where you left off and how much time remains. Use the **Episode trail** to find another episode from the same season.
+
+![Stargate SG-1 episode details with a Resume button, viewing progress, and nearby episodes](images/screenshots/episode.jpg)
+
+## Run locally
+
+Start an Oblecto server with a user account. In its config, add `http://localhost:8000` to `server.corsOrigins` so the Vite dev server can call the API. For backend setup, see the [Oblecto installation guide](https://github.com/robinp7720/Oblecto#install).
+
+Run these commands from the Oblecto-Web directory.
 
 ```sh
-npm install
-npm run dev      # Vite dev server, talking to http://localhost:8080
-npm run build    # publishes the build to dist/web/
+git submodule update --init --recursive
+npm ci
+npm run dev
+```
+
+Open `http://localhost:8000`. The client connects to `http://localhost:8080` by default. To use another backend, set `OBLECTO_HOST` when starting Vite, for example `OBLECTO_HOST=http://media.local:8080 npm run dev`. If Vite selects a different port, use the origin it prints in both your browser and the server’s CORS configuration.
+
+## Build and check
+
+From the parent Oblecto checkout, run `npm run build:web`. This installs the frontend dependencies and builds the client for `/web/`. From Oblecto-Web itself, use `npm run build` after installing the dependencies. Both commands publish to `dist/web/` inside Oblecto-Web.
+
+To check the frontend build in a temporary directory and run the publisher tests and linter, use the following commands from Oblecto-Web.
+
+```sh
+OBLECTO_WEB_DIST_ROOT="$(mktemp -d)" npm run build
+npm run test:build
 npm run lint
 ```
 
-Set `OBLECTO_HOST` to use an Oblecto server other than `http://localhost:8080`, and add the dev server's origin (e.g. `http://localhost:5173`) to that server's `server.corsOrigins`. Set `OBLECTO_WEB_DIST_ROOT` to build somewhere other than `dist/`, for example to check a build without replacing the one a running server uses.
+See the [frontend repository guide](AGENTS.md) for the source layout and the [design guide](DESIGN_GUIDE.md) for UI conventions.
 
-See [AGENTS.md](AGENTS.md) for how the app is organised, and [DESIGN_GUIDE.md](DESIGN_GUIDE.md) for its visual design.
+## Playback on slow connections
 
-## Images
-### TV Show Listings
-![TV Shows Listings](https://raw.githubusercontent.com/robinp7720/Oblecto-Web/master/images/tvshows.jpg)
-### Episode and Show info
-![Show Info](https://raw.githubusercontent.com/robinp7720/Oblecto-Web/master/images/tvshow.jpg)
-### Movie Listings
-![Movie Listings](https://raw.githubusercontent.com/robinp7720/Oblecto-Web/master/images/movies.jpg)
-### Search View
-![Search View](https://raw.githubusercontent.com/robinp7720/Oblecto-Web/master/images/search.jpg)
+With the default **Auto** setting, adaptive playback starts at the lowest available quality and increases it as bandwidth allows. The server can offer renditions down to 240p. If you’ve saved **Original** or a fixed resolution in your account preferences, the player uses that choice.
 
-### Playback on slow connections
-
-Unset account preferences use Auto, starting at the lowest available rendition and adapting to bandwidth. Saved Original and fixed-height preferences are preserved. Available output includes 240p. The player targets 30 seconds ahead, caps forward buffering at 60 seconds and retains 30 seconds behind. Server status reports buffered/stalled time and queue/generation timing when supported by the backend. See the parent repository’s `docs/STREAMING.md` for encoder modes and performance acceptance.
+The player targets 30 seconds of video ahead, caps forward buffering at 60 seconds, and retains 30 seconds behind. Server status can report time spent buffering or stalled, along with queue and generation timing. See the [streaming guide](https://github.com/robinp7720/Oblecto/blob/master/docs/STREAMING.md) for encoder settings and performance measurements.
