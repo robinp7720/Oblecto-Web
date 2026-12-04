@@ -136,27 +136,21 @@
     </AppDialog>
 
     <section class="settings-panel">
-      <Transition
-        name="fade"
-        mode="out-in"
+      <header
+        v-if="route.name !== 'SeriesLibrary'"
+        class="panel-header"
       >
-        <header
-          v-show="route.name !== 'SeriesLibrary'"
-          :key="route.name"
-          class="panel-header"
+        <p class="eyebrow">
+          {{ current.eyebrow }}
+        </p>
+        <h1>{{ current.label }}</h1>
+        <p
+          v-if="current.description"
+          class="panel-description"
         >
-          <p class="eyebrow">
-            {{ current.eyebrow }}
-          </p>
-          <h1>{{ current.label }}</h1>
-          <p
-            v-if="current.description"
-            class="panel-description"
-          >
-            {{ current.description }}
-          </p>
-        </header>
-      </Transition>
+          {{ current.description }}
+        </p>
+      </header>
 
       <RouterView v-slot="{ Component }">
         <Transition
