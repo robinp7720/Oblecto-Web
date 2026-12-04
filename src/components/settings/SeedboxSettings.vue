@@ -230,7 +230,15 @@
                 <td>{{ (seedbox.storageDriver || 'ssh').toUpperCase() }}</td>
                 <td>{{ seedbox.mediaImport.movieDirectory || '-' }}</td>
                 <td>{{ seedbox.mediaImport.seriesDirectory || '-' }}</td>
-                <td>{{ seedbox.enabled ? 'Enabled' : 'Disabled' }}</td>
+                <td>
+                  <span
+                    v-if="seedbox.enabled && Object.hasOwn(status?.setupErrors || {}, seedbox.name)"
+                    class="form-error"
+                  >
+                    {{ status.setupErrors[seedbox.name] }}
+                  </span>
+                  <span v-else>{{ seedbox.enabled ? 'Enabled' : 'Disabled' }}</span>
+                </td>
                 <td class="actions">
                   <button
                     type="button"
@@ -271,6 +279,7 @@
       :open="dialogIndex !== null"
       :seedbox="dialogSeedbox"
       @update:open="value => { if (!value) dialogIndex = null }"
+      @test="testSeedbox"
       @save="applySeedbox"
     />
   </div>
@@ -364,6 +373,7 @@
             storageDriver: seedbox?.storageDriver || 'ssh',
             storageDriverOptions: {
               ...emptySeedbox().storageDriverOptions,
+              secure: false,
               ...(seedbox?.storageDriverOptions || {})
             },
             mediaImport: {
@@ -383,7 +393,7 @@
       },
       async saveSettings (next, labels = {}) {
         return this.save.run(
-          () => oblectoClient.settings.updateSection('seedboxes', next),
+          () => oblectoClient.settings.update({ seedboxes: next }),
           { error: 'Could not save seedbox settings', ...labels }
         )
       },
@@ -392,13 +402,20 @@
         this.save.reset()
         this.dialogIndex = index
       },
+      async testSeedbox (seedbox) {
+        return this.save.run(
+          () => oblectoClient.settings.testSeedbox(seedbox),
+          { busy: 'Checking login…', ok: 'Login successful', error: 'Seedbox connection failed' }
+        )
+      },
       async applySeedbox (seedbox) {
         if (this.save.status === 'busy') return
         const index = this.dialogIndex
+        if (seedbox.enabled && !await this.testSeedbox(seedbox)) return
         const next = index >= 0
           ? this.seedboxes.map((entry, i) => (i === index ? seedbox : entry))
           : [...this.seedboxes, seedbox]
-        const ok = await this.saveSettings(next, { ok: index >= 0 ? 'Seedbox updated' : 'Seedbox added' })
+        const ok = await this.saveSettings(next, { ok: 'Seedbox saved. Restart Oblecto to apply the settings.' })
         if (ok) { this.seedboxes = next; this.dialogIndex = null }
       },
       async deleteSeedbox (index) {

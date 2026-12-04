@@ -6,7 +6,7 @@
     subtitle="Oblecto connects to this host and imports finished downloads from the directories below."
     size="lg"
     @update:open="value => { if (saveState.status !== 'busy') $emit('update:open', value) }"
-    @submit="submit"
+    @submit="submit('save')"
   >
     <fieldset
       class="settings-fields"
@@ -176,6 +176,14 @@
       <button
         type="button"
         class="btn btn-secondary"
+        :disabled="!form.enabled || saveState.status === 'busy'"
+        @click="submit('test')"
+      >
+        Test connection
+      </button>
+      <button
+        type="button"
+        class="btn btn-secondary"
         :disabled="saveState.status === 'busy'"
         @click="$emit('update:open', false)"
       >
@@ -204,7 +212,7 @@ const props = defineProps({
   seedbox: { type: Object, default: null }
 })
 
-const emit = defineEmits(['update:open', 'save'])
+const emit = defineEmits(['update:open', 'save', 'test'])
 
 function emptySeedbox () {
   return {
@@ -251,7 +259,7 @@ watch(() => props.open, open => {
   delete errors.host
 })
 
-function submit () {
+function submit (action) {
   if (props.saveState.status === 'busy') return
   errors.name = form.name ? '' : 'A name is required.'
   errors.host = form.storageDriverOptions.host ? '' : 'A host is required.'
@@ -260,7 +268,7 @@ function submit () {
 
   // The parent owns persistence: it holds the full seedbox list that has to be
   // written back as one settings section.
-  emit('save', JSON.parse(JSON.stringify(form)))
+  emit(action, JSON.parse(JSON.stringify(form)))
 }
 </script>
 
