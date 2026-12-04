@@ -5,7 +5,7 @@
       :disabled="!ready || save.status === 'busy'"
     >
       <div
-        v-if="status"
+        v-if="ready"
         class="settings-card"
       >
         <div class="settings-header-row">
@@ -15,13 +15,18 @@
           <button
             type="button"
             class="btn"
+            :disabled="statusLoad.status === 'busy'"
             @click="refreshStatus"
           >
             <font-awesome-icon icon="sync" /> Refresh
           </button>
         </div>
 
-        <div class="resize-grid">
+        <SaveState :state="statusLoad" />
+        <div
+          v-if="status?.queue"
+          class="resize-grid"
+        >
           <div class="form-group">
             <label>Queue State</label>
             <div class="value">
@@ -41,6 +46,19 @@
             </div>
           </div>
         </div>
+        <template v-if="status?.recentErrors?.length">
+          <h3>Recent import errors</h3>
+          <ul class="seedbox-errors">
+            <li
+              v-for="(failure, index) in status.recentErrors"
+              :key="index"
+            >
+              <strong>{{ failure.seedbox }}</strong>
+              <time :datetime="failure.at">{{ new Date(failure.at).toLocaleString() }}</time>
+              <div>{{ failure.message }}</div>
+            </li>
+          </ul>
+        </template>
       </div>
 
       <div
@@ -306,6 +324,7 @@
         seedboxes: [],
         importSource: 'all',
         status: null,
+        statusLoad: createSaveState(),
         // Index of the seedbox being edited, -1 for a new one, null when closed.
         dialogIndex: null,
         save: createSaveState(),
@@ -358,12 +377,9 @@
         }, { busy: 'Loading seedboxes…', ok: '', error: 'Could not load seedbox settings' })
       },
       async refreshStatus () {
-        try {
-          const status = await oblectoClient.status.getSeedboxStatus()
-          if (status?.queue) this.status = status
-        } catch (e) {
-          console.error('Failed to get seedbox status', e)
-        }
+        await this.statusLoad.run(async () => {
+          this.status = await oblectoClient.status.getSeedboxStatus()
+        }, { busy: 'Loading import status…', ok: '', error: 'Could not load import status' })
       },
       async saveSettings (next, labels = {}) {
         return this.save.run(
@@ -422,6 +438,17 @@
 </script>
 
 <style scoped lang="sass">
+.seedbox-errors
+  padding-inline-start: 1.25rem
+  overflow-wrap: anywhere
+
+  li + li
+    margin-top: 0.6rem
+
+  time
+    margin-inline-start: 0.6rem
+    color: var(--color-text-muted)
+
 .import-history
   display: grid
   gap: 8px
