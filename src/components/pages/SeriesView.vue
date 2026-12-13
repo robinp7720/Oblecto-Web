@@ -76,6 +76,13 @@
               class="menu-action"
               @click="close()"
             >Browse episodes</a>
+            <ArtworkManager
+              :id="show.id"
+              :key="show.id"
+              type="series"
+              :title="show.seriesName || ''"
+              @open="close(true)"
+            />
             <RouterLink
               v-if="auth.can('libraries.manage')"
               :to="{ name: 'SeriesLibrary', params: { seriesId: show.id } }"
@@ -296,6 +303,7 @@
   </div>
 </template>
 <script setup>
+import ArtworkManager from '@/components/details/ArtworkManager.vue'
 import { useAuthStore } from '@/stores/auth'
 import MovieTrailerButton from '@/components/details/MovieTrailerButton.vue'
 import MovieSaveButtons from '@/components/details/MovieSaveButtons.vue'

@@ -6,311 +6,123 @@
     >
       <div class="settings-card">
         <h2 class="settings-section-title">
+          Automatic selection
+        </h2>
+        <p class="settings-description">
+          All viewers see the same artwork. Oblecto checks the languages in order across providers, then tries images with no language tag.
+        </p>
+        <div class="form-group">
+          <label for="setting-artwork-languages">Preferred artwork languages</label>
+          <input
+            id="setting-artwork-languages"
+            v-model="languages"
+            type="text"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="fr, en"
+            :aria-invalid="Boolean(form.fields['artwork.languages'])"
+            aria-describedby="language-hint language-error"
+            @change="checkSettings"
+          >
+          <p
+            id="language-hint"
+            class="form-hint"
+          >
+            Enter up to 10 comma-separated codes. For example, pt-BR, es prefers Brazilian Portuguese, then other Portuguese images, then Spanish.
+          </p>
+          <p
+            v-if="form.fields['artwork.languages']"
+            id="language-error"
+            class="form-error"
+          >
+            {{ form.fields['artwork.languages'] }}
+          </p>
+        </div>
+        <div class="setting-row">
+          <label class="checkbox-container">
+            Allow other languages as a last resort
+            <input
+              id="setting-artwork-allowOtherLanguages"
+              v-model="artwork.allowOtherLanguages"
+              type="checkbox"
+              @change="saveField('artwork.allowOtherLanguages')"
+            >
+            <span class="checkmark" />
+          </label>
+        </div>
+        <p class="form-hint">
+          After saving, run artwork maintenance to apply new preferences to automatic choices.
+          To change an upload, a manual choice or an older image, open the title’s More actions menu and choose Manage artwork.
+        </p>
+      </div>
+      <div class="settings-card">
+        <h2 class="settings-section-title">
           Asset storage
         </h2>
-
-
-        <div class="form-group">
-          <label for="setting-assets-showPosterLocation">TV show poster folder</label>
+        <p class="settings-description">
+          These folders are on the server. Relative paths start from its working directory. Changing a folder does not move existing files.
+        </p>
+        <div
+          v-for="(label, field) in folders"
+          :key="field"
+          class="form-group"
+        >
+          <label :for="'setting-assets-' + field">{{ label }} folder</label>
           <input
-            id="setting-assets-showPosterLocation"
-            v-model="assets.showPosterLocation"
-            :aria-invalid="Boolean(form.fields['assets.showPosterLocation'])"
-            :aria-describedby="'setting-assets-showPosterLocation-error setting-assets-showPosterLocation-hint'"
+            :id="'setting-assets-' + field"
+            v-model="assets[field]"
+            :aria-invalid="Boolean(form.fields['assets.' + field])"
+            :aria-describedby="'setting-assets-' + field + '-error'"
             type="text"
-            placeholder="/var/lib/oblecto/artwork"
             @change="checkSettings"
           >
           <p
-            v-if="form.fields['assets.showPosterLocation']"
-            id="setting-assets-showPosterLocation-error"
+            v-if="form.fields['assets.' + field]"
+            :id="'setting-assets-' + field + '-error'"
             class="form-error"
           >
-            {{ form.fields['assets.showPosterLocation'] }}
-          </p>
-          <p
-            id="setting-assets-showPosterLocation-hint"
-            class="form-hint"
-          >
-            Folder on the server, not this device. Relative paths start from the server’s working directory.
-          </p>
-        </div>
-        <div class="form-group">
-          <label for="setting-assets-episodeBannerLocation">Episode banner folder</label>
-          <input
-            id="setting-assets-episodeBannerLocation"
-            v-model="assets.episodeBannerLocation"
-            :aria-invalid="Boolean(form.fields['assets.episodeBannerLocation'])"
-            :aria-describedby="'setting-assets-episodeBannerLocation-error setting-assets-episodeBannerLocation-hint'"
-            type="text"
-            placeholder="/var/lib/oblecto/artwork"
-            @change="checkSettings"
-          >
-          <p
-            v-if="form.fields['assets.episodeBannerLocation']"
-            id="setting-assets-episodeBannerLocation-error"
-            class="form-error"
-          >
-            {{ form.fields['assets.episodeBannerLocation'] }}
-          </p>
-          <p
-            id="setting-assets-episodeBannerLocation-hint"
-            class="form-hint"
-          >
-            Folder on the server, not this device. Relative paths start from the server’s working directory.
-          </p>
-        </div>
-        <div class="form-group">
-          <label for="setting-assets-moviePosterLocation">Movie poster folder</label>
-          <input
-            id="setting-assets-moviePosterLocation"
-            v-model="assets.moviePosterLocation"
-            :aria-invalid="Boolean(form.fields['assets.moviePosterLocation'])"
-            :aria-describedby="'setting-assets-moviePosterLocation-error setting-assets-moviePosterLocation-hint'"
-            type="text"
-            placeholder="/var/lib/oblecto/artwork"
-            @change="checkSettings"
-          >
-          <p
-            v-if="form.fields['assets.moviePosterLocation']"
-            id="setting-assets-moviePosterLocation-error"
-            class="form-error"
-          >
-            {{ form.fields['assets.moviePosterLocation'] }}
-          </p>
-          <p
-            id="setting-assets-moviePosterLocation-hint"
-            class="form-hint"
-          >
-            Folder on the server, not this device. Relative paths start from the server’s working directory.
-          </p>
-        </div>
-        <div class="form-group">
-          <label for="setting-assets-movieFanartLocation">Movie fanart folder</label>
-          <input
-            id="setting-assets-movieFanartLocation"
-            v-model="assets.movieFanartLocation"
-            :aria-invalid="Boolean(form.fields['assets.movieFanartLocation'])"
-            :aria-describedby="'setting-assets-movieFanartLocation-error setting-assets-movieFanartLocation-hint'"
-            type="text"
-            placeholder="/var/lib/oblecto/artwork"
-            @change="checkSettings"
-          >
-          <p
-            v-if="form.fields['assets.movieFanartLocation']"
-            id="setting-assets-movieFanartLocation-error"
-            class="form-error"
-          >
-            {{ form.fields['assets.movieFanartLocation'] }}
-          </p>
-          <p
-            id="setting-assets-movieFanartLocation-hint"
-            class="form-hint"
-          >
-            Folder on the server, not this device. Relative paths start from the server’s working directory.
+            {{ form.fields['assets.' + field] }}
           </p>
         </div>
       </div>
-
       <div class="settings-card">
         <h2 class="settings-section-title">
           Image resizing
         </h2>
         <p class="settings-description">
-          Configure target widths (in pixels) for generated images.
+          Set target widths in pixels. Artwork maintenance rebuilds missing or incorrectly sized copies from the original.
         </p>
-
-        <h3>Posters</h3>
-        <div class="resize-grid">
-          <div class="form-group">
-            <label for="setting-artwork-poster-small">Small poster width</label>
-            <input
-              id="setting-artwork-poster-small"
-              v-model.number="artwork.poster.small"
-              :aria-invalid="Boolean(form.fields['artwork.poster.small'])"
-              :aria-describedby="'setting-artwork-poster-small-error'"
-              type="number"
-              min="1"
-              step="1"
-              @change="checkSettings"
+        <template
+          v-for="(title, kind) in kinds"
+          :key="kind"
+        >
+          <h3>{{ title }}</h3>
+          <div class="resize-grid">
+            <div
+              v-for="(label, size) in sizes"
+              :key="size"
+              class="form-group"
             >
-            <p
-              v-if="form.fields['artwork.poster.small']"
-              id="setting-artwork-poster-small-error"
-              class="form-error"
-            >
-              {{ form.fields['artwork.poster.small'] }}
-            </p>
+              <label :for="`setting-artwork-${kind}-${size}`">{{ label }} {{ kind }} width</label>
+              <input
+                :id="`setting-artwork-${kind}-${size}`"
+                v-model.number="artwork[kind][size]"
+                :aria-invalid="Boolean(form.fields[`artwork.${kind}.${size}`])"
+                :aria-describedby="`setting-artwork-${kind}-${size}-error`"
+                type="number"
+                min="1"
+                @change="checkSettings"
+              >
+              <p
+                v-if="form.fields[`artwork.${kind}.${size}`]"
+                :id="`setting-artwork-${kind}-${size}-error`"
+                class="form-error"
+              >
+                {{ form.fields[`artwork.${kind}.${size}`] }}
+              </p>
+            </div>
           </div>
-          <div class="form-group">
-            <label for="setting-artwork-poster-medium">Medium poster width</label>
-            <input
-              id="setting-artwork-poster-medium"
-              v-model.number="artwork.poster.medium"
-              :aria-invalid="Boolean(form.fields['artwork.poster.medium'])"
-              :aria-describedby="'setting-artwork-poster-medium-error'"
-              type="number"
-              min="1"
-              step="1"
-              @change="checkSettings"
-            >
-            <p
-              v-if="form.fields['artwork.poster.medium']"
-              id="setting-artwork-poster-medium-error"
-              class="form-error"
-            >
-              {{ form.fields['artwork.poster.medium'] }}
-            </p>
-          </div>
-          <div class="form-group">
-            <label for="setting-artwork-poster-large">Large poster width</label>
-            <input
-              id="setting-artwork-poster-large"
-              v-model.number="artwork.poster.large"
-              :aria-invalid="Boolean(form.fields['artwork.poster.large'])"
-              :aria-describedby="'setting-artwork-poster-large-error'"
-              type="number"
-              min="1"
-              step="1"
-              @change="checkSettings"
-            >
-            <p
-              v-if="form.fields['artwork.poster.large']"
-              id="setting-artwork-poster-large-error"
-              class="form-error"
-            >
-              {{ form.fields['artwork.poster.large'] }}
-            </p>
-          </div>
-        </div>
-
-        <h3>Fanart</h3>
-        <div class="resize-grid">
-          <div class="form-group">
-            <label for="setting-artwork-fanart-small">Small fanart width</label>
-            <input
-              id="setting-artwork-fanart-small"
-              v-model.number="artwork.fanart.small"
-              :aria-invalid="Boolean(form.fields['artwork.fanart.small'])"
-              :aria-describedby="'setting-artwork-fanart-small-error'"
-              type="number"
-              min="1"
-              step="1"
-              @change="checkSettings"
-            >
-            <p
-              v-if="form.fields['artwork.fanart.small']"
-              id="setting-artwork-fanart-small-error"
-              class="form-error"
-            >
-              {{ form.fields['artwork.fanart.small'] }}
-            </p>
-          </div>
-          <div class="form-group">
-            <label for="setting-artwork-fanart-medium">Medium fanart width</label>
-            <input
-              id="setting-artwork-fanart-medium"
-              v-model.number="artwork.fanart.medium"
-              :aria-invalid="Boolean(form.fields['artwork.fanart.medium'])"
-              :aria-describedby="'setting-artwork-fanart-medium-error'"
-              type="number"
-              min="1"
-              step="1"
-              @change="checkSettings"
-            >
-            <p
-              v-if="form.fields['artwork.fanart.medium']"
-              id="setting-artwork-fanart-medium-error"
-              class="form-error"
-            >
-              {{ form.fields['artwork.fanart.medium'] }}
-            </p>
-          </div>
-          <div class="form-group">
-            <label for="setting-artwork-fanart-large">Large fanart width</label>
-            <input
-              id="setting-artwork-fanart-large"
-              v-model.number="artwork.fanart.large"
-              :aria-invalid="Boolean(form.fields['artwork.fanart.large'])"
-              :aria-describedby="'setting-artwork-fanart-large-error'"
-              type="number"
-              min="1"
-              step="1"
-              @change="checkSettings"
-            >
-            <p
-              v-if="form.fields['artwork.fanart.large']"
-              id="setting-artwork-fanart-large-error"
-              class="form-error"
-            >
-              {{ form.fields['artwork.fanart.large'] }}
-            </p>
-          </div>
-        </div>
-
-        <h3>Banners</h3>
-        <div class="resize-grid">
-          <div class="form-group">
-            <label for="setting-artwork-banner-small">Small banner width</label>
-            <input
-              id="setting-artwork-banner-small"
-              v-model.number="artwork.banner.small"
-              :aria-invalid="Boolean(form.fields['artwork.banner.small'])"
-              :aria-describedby="'setting-artwork-banner-small-error'"
-              type="number"
-              min="1"
-              step="1"
-              @change="checkSettings"
-            >
-            <p
-              v-if="form.fields['artwork.banner.small']"
-              id="setting-artwork-banner-small-error"
-              class="form-error"
-            >
-              {{ form.fields['artwork.banner.small'] }}
-            </p>
-          </div>
-          <div class="form-group">
-            <label for="setting-artwork-banner-medium">Medium banner width</label>
-            <input
-              id="setting-artwork-banner-medium"
-              v-model.number="artwork.banner.medium"
-              :aria-invalid="Boolean(form.fields['artwork.banner.medium'])"
-              :aria-describedby="'setting-artwork-banner-medium-error'"
-              type="number"
-              min="1"
-              step="1"
-              @change="checkSettings"
-            >
-            <p
-              v-if="form.fields['artwork.banner.medium']"
-              id="setting-artwork-banner-medium-error"
-              class="form-error"
-            >
-              {{ form.fields['artwork.banner.medium'] }}
-            </p>
-          </div>
-          <div class="form-group">
-            <label for="setting-artwork-banner-large">Large banner width</label>
-            <input
-              id="setting-artwork-banner-large"
-              v-model.number="artwork.banner.large"
-              :aria-invalid="Boolean(form.fields['artwork.banner.large'])"
-              :aria-describedby="'setting-artwork-banner-large-error'"
-              type="number"
-              min="1"
-              step="1"
-              @change="checkSettings"
-            >
-            <p
-              v-if="form.fields['artwork.banner.large']"
-              id="setting-artwork-banner-large-error"
-              class="form-error"
-            >
-              {{ form.fields['artwork.banner.large'] }}
-            </p>
-          </div>
-        </div>
+        </template>
       </div>
     </fieldset>
     <SettingsFormStatus
@@ -325,43 +137,29 @@
 </template>
 
 <script>
-  import SettingsFormStatus from '@/components/settings/SettingsFormStatus.vue'
-  import { settingsForm } from '@/composables/settingsForm'
-  import { createSaveState } from '@/composables/useSaveState'
+import SettingsFormStatus from '@/components/settings/SettingsFormStatus.vue'
+import { settingsForm } from '@/composables/settingsForm'
 
-  export default {
-    name: 'ArtworkSettings',
-    components: {
-      SettingsFormStatus
+export default {
+  name: 'ArtworkSettings',
+  components: { SettingsFormStatus },
+  mixins: [settingsForm({ assets: 'assets', artwork: 'artwork' })],
+  data: () => ({
+    folders: {
+      showPosterLocation: 'TV show poster', showFanartLocation: 'TV show fanart',
+      episodeBannerLocation: 'Episode banner', moviePosterLocation: 'Movie poster', movieFanartLocation: 'Movie fanart'
     },
-    mixins: [settingsForm({ assets: 'assets', artwork: 'artwork' })],
-    data () {
-      return {
-        save: createSaveState(),
-        assets: {
-            episodeBannerLocation: '',
-            showPosterLocation: '',
-            moviePosterLocation: '',
-            movieFanartLocation: ''
-        },
-        artwork: {
-            poster: { small: 0, medium: 0, large: 0 },
-            fanart: { small: 0, medium: 0, large: 0 },
-            banner: { small: 0, medium: 0, large: 0 }
-        },
-
-      }
-    },
-    async created () {
-      this.refresh()
-    },
-    methods: {
-      async refresh () { await this.loadSettings() }
-
+    kinds: { poster: 'Posters', fanart: 'Fanart', banner: 'Episode banners' },
+    sizes: { small: 'Small', medium: 'Medium', large: 'Large' },
+    assets: {},
+    artwork: { languages: ['en'], allowOtherLanguages: false, poster: {}, fanart: {}, banner: {} }
+  }),
+  computed: {
+    languages: {
+      get () { return this.artwork.languages.join(', ') },
+      set (value) { this.artwork.languages = value.split(',').map(tag => tag.trim()) }
     }
-  }
+  },
+  created () { this.loadSettings() }
+}
 </script>
-
-<style scoped lang="sass">
-/* Checkbox (Same as IndexerSettings) */
-</style>

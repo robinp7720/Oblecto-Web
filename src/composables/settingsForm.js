@@ -73,7 +73,13 @@ export function settingsForm (sections) {
           for (const [key, value] of Object.entries(values)) {
             if (keys && !keys.includes(fieldKey(section, key))) continue
             if (equal(value, this.form.baseline[section]?.[key])) continue
-            if (section === 'artwork') {
+            if (section === 'artwork' && key === 'languages') {
+              try {
+                const tags = value.map(tag => new Intl.Locale(tag).baseName)
+                if (tags.length > 10 || new Set(tags).size !== tags.length || tags.some(tag => !/^[a-z]{2,3}(-|$)/i.test(tag) || ['und', 'zxx'].includes(tag))) throw new Error()
+              } catch { fields['artwork.languages'] = 'Enter 1 to 10 distinct language codes, such as en or pt-BR.' }
+            }
+            if (section === 'artwork' && ['poster', 'banner', 'fanart'].includes(key)) {
               for (const [size, width] of Object.entries(value)) {
                 if (!Number.isSafeInteger(width) || width <= 0) fields[`${section}.${key}.${size}`] = 'Enter a positive whole number of pixels.'
               }

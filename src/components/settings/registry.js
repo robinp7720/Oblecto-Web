@@ -76,6 +76,9 @@ export const canSeeServerSettings = can => pages.some(page => page.permission &&
 // Search index for individual settings. Still English only; the page labels
 // above are translated.
 export const settingsFields = [
+  { name: 'ArtworkSettings', label: 'Preferred artwork languages', anchor: 'setting-artwork-languages', keywords: 'artwork.languages posters language' },
+  { name: 'ArtworkSettings', label: 'Allow other languages as a last resort', anchor: 'setting-artwork-allowOtherLanguages', keywords: 'artwork.allowOtherLanguages fallback' },
+  { name: 'ArtworkSettings', label: 'TV show fanart folder', anchor: 'setting-assets-showFanartLocation', keywords: 'assets.showFanartLocation backdrop' },
   { name: 'SignInSettings', label: 'Show profiles on the sign-in screen', anchor: 'setting-authentication-profilePicker', keywords: 'login profile picker avatar local network' },
   { name: 'SignInSettings', label: 'Password-less sign-in on the local network', anchor: 'setting-authentication-localPasswordlessLogin', keywords: 'login password lan local network' },
   { name: 'SignInSettings', label: 'Additional local subnets', anchor: 'setting-authentication-localSubnets', keywords: 'lan vpn cidr network' },

@@ -75,6 +75,14 @@
               type="episode"
               @updated="updateWatchState"
             />
+            <ArtworkManager
+              v-if="!hidden"
+              :id="episode.id"
+              :key="episode.id"
+              type="episode"
+              :title="safeTitle || ''"
+              @open="close(true)"
+            />
             <RouterLink
               v-if="seriesId"
               :to="seriesRoute"
@@ -237,6 +245,7 @@
   </div>
 </template>
 <script setup>
+import ArtworkManager from '@/components/details/ArtworkManager.vue'
 import { formatDate } from '@/utils/media'
 import { useEpisodeSpoilers, episodeSpoilerState } from '@/composables/useEpisodeSpoilers'
 import { tvProviderLinks } from '@/utils/tvDetails'

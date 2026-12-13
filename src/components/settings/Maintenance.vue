@@ -82,6 +82,10 @@
 
     <div class="settings-card">
       <h3>Artwork</h3>
+      <p class="settings-description">
+        Fill gaps, repair resized copies and refresh automatic images when language preferences change.
+        Uploads, manual choices and older originals are preserved.
+      </p>
       <div class="actions-group">
         <button
           class="btn"

@@ -63,6 +63,13 @@
         kind="favourite"
         @updated="$emit('user-updated', $event)"
       />
+      <ArtworkManager
+        :id="movie.id"
+        :key="movie.id"
+        type="movie"
+        :title="movie.movieName || ''"
+        @open="close(true)"
+      />
       <a
         href="#movie-files"
         class="menu-action files-action"
@@ -73,6 +80,7 @@
 </template>
 
 <script setup>
+import ArtworkManager from '@/components/details/ArtworkManager.vue'
 import { ref, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
 import WatchStateButton from '@/components/details/WatchStateButton.vue'
 import MovieSaveButtons from '@/components/details/MovieSaveButtons.vue'
@@ -132,7 +140,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outsideClick))
   box-shadow: var(--shadow-strong)
   :deep(.watch-control), :deep(.save-control)
     justify-items: stretch
-  .menu-action, :deep(.detail-button.secondary)
+  :deep(.menu-action), :deep(.detail-button.secondary)
     display: flex
     align-items: center
     justify-content: flex-start
