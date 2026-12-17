@@ -30,15 +30,16 @@ export default class PlaybackController {
     this.heartbeat = setInterval(() => this.report(), 10000)
   }
   emit(values) { this.changed(values) }
-  open(fileId, options, requestedAt = performance.now()) {
+  open(fileId, options, requestedAt = performance.now(), restart = false) {
+    // A failed create has no session. Retry must still target this file and position.
+    this.request = { fileId, options }
     const generation = ++this.generation
     this.serial = this.serial.catch(() => {}).then(async () => {
       if (generation !== this.generation) return null
       this.emit({ loading: true, error: '' })
-      this.options = options
       let next
       try {
-        if (this.session && this.fileId === fileId) {
+        if (!restart && this.session && this.fileId === fileId) {
           await this.report()
           next = await this.client.update(this.session.sessionId, { ...options, revision: this.session.revision })
         } else {
@@ -150,24 +151,26 @@ export default class PlaybackController {
     }
   }
   async fallback() {
-    if (!this.session || this.session.method !== 'direct' || this.fellBack) {
+    if (!this.request || !this.session || this.session.method !== 'direct' || this.fellBack) {
       this.fail('This media could not be played. Retry playback or select another source.')
       return
     }
     this.fellBack = true
     const video = this.video
     const autoplay = !video.paused || this.autoplay
-    const next = await this.open(this.fileId, { ...this.options, position: video.currentTime || this.session.position, forceHls: true, quality: 'auto' })
+    const next = await this.open(this.fileId, { ...this.request.options, position: video.currentTime || this.session.position, forceHls: true, quality: 'auto' })
     if (next) this.attach(video, autoplay)
   }
-  async retry() {
+  async retry(video = this.video) {
+    if (!this.request || !video) return
     this.fellBack = false
-    const video = this.video
-    if (!this.fileId || !video) return
-    const options = { ...this.options, position: video.currentTime || this.session?.position || 0 }
-    await this.releaseSession()
-    const session = await this.open(this.fileId, options)
+    const { fileId, options } = this.request
+    const position = this.session && this.fileId === fileId
+      ? video.currentTime || this.session.position || 0
+      : options.position
+    const session = await this.open(fileId, { ...options, position }, performance.now(), true)
     if (session) this.attach(video, true)
+    return session
   }
   report(failed = false) {
     if (!this.session || !this.video || this.video.readyState === 0) return Promise.resolve()
@@ -202,6 +205,6 @@ export default class PlaybackController {
     this.detach()
     if (session) await this.client.stop(session.sessionId).catch(() => {})
   }
-  async stop() { ++this.generation; await this.serial.catch(() => {}); await this.releaseSession(); this.fellBack = false }
+  async stop() { this.request = null; ++this.generation; await this.serial.catch(() => {}); await this.releaseSession(); this.fellBack = false }
   async destroy() { clearInterval(this.heartbeat); await this.stop() }
 }

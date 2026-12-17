@@ -754,12 +754,7 @@ async function updateSession (offset = null, requestedAt) {
     subtitleMode: subtitleMode.value
   }, requestedAt)
 
-  if (!session) return
-
-  playbackSession.value = session
-  initialProgress.value = 0
-  selectedAudioStreamIndex.value = session.selectedTracks.audioStreamIndex
-  selectedSubtitleStreamIndex.value = session.selectedTracks.subtitleStreamIndex
+  return session
 }
 
 function attachStream () {
@@ -788,8 +783,7 @@ async function reconfigurePlayback () {
   resumeAfterStreamChange.value = !paused.value
   initialProgress.value = absoluteTime
 
-  await updateSession(initialProgress.value, performance.now())
-  attachStream()
+  if (await updateSession(initialProgress.value, performance.now())) attachStream()
 }
 
 async function changeFileId (id) {
@@ -802,11 +796,9 @@ async function changeFileId (id) {
   applyTrackPreferences()
   initialProgress.value = tracking[0]?.time || 0
 
-  await updateSession(initialProgress.value)
-
+  const session = await updateSession(initialProgress.value)
   menuPage.value = null
-  loading.value = true
-  attachStream()
+  if (session) attachStream()
 }
 
 // Tracks for the file about to play, from the user's preferences. The file's
@@ -867,7 +859,9 @@ async function selectSubtitleTrack (streamIndex) {
 }
 
 function retry () {
-  void controller?.retry()
+  void controller?.retry(videoEl.value).then(session => {
+    if (session) video.applyState()
+  })
 }
 
 function showWatchingPrompt () {
@@ -944,7 +938,12 @@ function createController () {
   if (controller) return
 
   controller = markRaw(new PlaybackController(oblectoClient.sessions, state => {
-    if (state.session) playbackSession.value = state.session
+    if (state.session) {
+      playbackSession.value = state.session
+      initialProgress.value = 0
+      selectedAudioStreamIndex.value = state.session.selectedTracks.audioStreamIndex
+      selectedSubtitleStreamIndex.value = state.session.selectedTracks.subtitleStreamIndex
+    }
     if (state.error !== undefined) playbackError.value = state.error
     if (state.loading !== undefined) loading.value = state.loading
     // The controller is the single writer of `paused`; transport actions call
@@ -1075,8 +1074,7 @@ watch(playing, async newState => {
 
   resumeAfterStreamChange.value = true
 
-  await updateSession(initialProgress.value, newState.requestedAt)
-  attachStream()
+  if (await updateSession(initialProgress.value, newState.requestedAt)) attachStream()
 
   mediaSession.setMetadata({
     title: newState.title,
