@@ -97,13 +97,7 @@
       v-else
       class="login-panel"
     >
-      <div class="panel-copy">
-        <BrandLogo />
-        <h1>Your next great watch starts here.</h1>
-        <p>
-          All your movies and TV shows, in one place. Sign in and pick up where you left off.
-        </p>
-      </div>
+      <BrandLogo />
 
       <p
         v-if="!optionsLoaded"
@@ -343,9 +337,9 @@ onMounted(loadLoginOptions)
   padding: 32px
 
 .login-panel
-  width: min(1080px, 100%)
+  width: min(490px, 100%)
   display: grid
-  grid-template-columns: minmax(0, 1.1fr) minmax(340px, 420px)
+  grid-template-columns: minmax(0, 1fr)
   gap: 28px
   padding: 34px
   border-radius: var(--radius-lg)
@@ -354,20 +348,8 @@ onMounted(loadLoginOptions)
   box-shadow: var(--shadow-strong)
   backdrop-filter: blur(14px)
 
-.panel-copy
-  padding: 18px
-
-  h1
-    font-family: var(--font-display)
-    font-size: clamp(2.5rem, 6vw, 4.6rem)
-    line-height: 0.95
-    margin: 12px 0 18px
-
-  p
-    max-width: 42ch
-    color: var(--color-text-muted)
-    font-size: 1.05rem
-    line-height: 1.6
+  > .brand-logo
+    justify-self: center
 
 .login-loading
   align-self: center
@@ -423,14 +405,12 @@ onMounted(loadLoginOptions)
   &:hover, &:focus-visible
     color: var(--color-text, #fff)
 
-@media screen and (max-width: 900px)
-  .login-panel
-    grid-template-columns: 1fr
 </style>
 
 <style scoped lang="sass">
 // Profile picker: one column, tiles centred in a row that wraps.
 .picker-panel
+  width: min(1080px, 100%)
   grid-template-columns: 1fr
   justify-items: center
   gap: 32px
@@ -558,8 +538,6 @@ onMounted(loadLoginOptions)
     border: 0
     background: transparent
     box-shadow: none
-  .panel-copy
-    padding: 0
   .login-form
     padding: 20px
     min-width: 0
