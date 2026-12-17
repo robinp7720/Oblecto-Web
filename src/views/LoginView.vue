@@ -2,7 +2,7 @@
   <section class="login-page">
     <div
       v-if="showPicker"
-      class="login-panel picker-panel"
+      class="picker-panel"
     >
       <div class="picker-copy">
         <BrandLogo />
@@ -329,16 +329,10 @@ onMounted(loadLoginOptions)
   padding: 32px
 
 .login-panel
-  width: min(490px, 100%)
+  width: min(420px, 100%)
   display: grid
   grid-template-columns: minmax(0, 1fr)
   gap: 28px
-  padding: 34px
-  border-radius: var(--radius-lg)
-  background: #181818
-  border: 1px solid var(--color-border)
-  box-shadow: var(--shadow-strong)
-  backdrop-filter: blur(14px)
 
   > .brand-logo
     justify-self: center
@@ -409,10 +403,16 @@ onMounted(loadLoginOptions)
 // Profile picker: one column, tiles centred in a row that wraps.
 .picker-panel
   width: min(1080px, 100%)
+  display: grid
   grid-template-columns: 1fr
   justify-items: center
   gap: 32px
   padding: 48px 34px 34px
+  border-radius: var(--radius-lg)
+  background: #181818
+  border: 1px solid var(--color-border)
+  box-shadow: var(--shadow-strong)
+  backdrop-filter: blur(14px)
   text-align: center
 
 .picker-copy h1
@@ -520,7 +520,10 @@ onMounted(loadLoginOptions)
 
 @media (max-width: 600px)
   .picker-panel
-    padding: 24px 0
+    padding: 0
+    border: 0
+    background: transparent
+    box-shadow: none
   .profile-list
     gap: 18px 12px
   .profile-tile
@@ -531,11 +534,6 @@ onMounted(loadLoginOptions)
 @media (max-width: 600px)
   .login-page
     padding: 20px
-  .login-panel
-    padding: 0
-    border: 0
-    background: transparent
-    box-shadow: none
   .login-form
     padding: 20px
     min-width: 0
