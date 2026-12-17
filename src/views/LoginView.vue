@@ -111,26 +111,6 @@
         class="login-form"
         @submit.prevent="submit"
       >
-        <div
-          v-if="!editingHost"
-          class="server-address"
-        >
-          <span>Server address: {{ host }}</span>
-          <button
-            type="button"
-            @click="editingHost = true"
-          >
-            Change
-          </button>
-        </div>
-        <label v-else>
-          Server address
-          <input
-            v-model="host"
-            type="text"
-            @change="loadLoginOptions"
-          >
-        </label>
         <label>
           Username
           <input
@@ -164,6 +144,19 @@
         >
           {{ authStore.loggingIn ? 'Signing In…' : 'Sign In' }}
         </button>
+
+        <details class="server-address">
+          <summary>Server address</summary>
+          <input
+            v-model="host"
+            aria-label="Server address"
+            type="text"
+            inputmode="url"
+            autocapitalize="off"
+            spellcheck="false"
+            @change="loadLoginOptions"
+          >
+        </details>
 
         <button
           v-if="hasProfiles"
@@ -201,7 +194,6 @@ const credentials = reactive({
 
 const host = ref(store.host || '')
 const error = ref(route.query.expired ? 'Your session has ended. Please sign in again.' : '')
-const editingHost = ref(!host.value)
 
 // The server only lists profiles to clients on its local network; anywhere
 // else, or if the request fails, this stays empty and the form is shown.
@@ -350,6 +342,12 @@ onMounted(loadLoginOptions)
 
   > .brand-logo
     justify-self: center
+    font-size: clamp(2rem, 9vw, 2.5rem)
+    gap: 0.3em
+
+    :deep(img)
+      width: 1.8em
+      height: 1.25em
 
 .login-loading
   align-self: center
@@ -548,9 +546,19 @@ onMounted(loadLoginOptions)
 
 <style scoped lang="sass">
 .server-address
-  overflow-wrap: anywhere
-  color: var(--color-text-muted)
-  button
-    margin-left: 12px
-    padding: 8px 14px
+  color: var(--color-text-faint)
+
+  summary
+    text-align: center
+    font-size: 0.875rem
+    padding: 6px
+    cursor: pointer
+
+    &:hover, &:focus-visible
+      color: var(--color-text)
+
+  input
+    width: 100%
+    margin-top: 8px
+    color: var(--color-text-muted)
 </style>
