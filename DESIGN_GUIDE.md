@@ -54,7 +54,9 @@ Respect `env(safe-area-inset-*)` on every edge the player touches; the app is `v
 
 ## Other screens
 
-Carry the same neutral surfaces, typography, and Oblecto brand accents through sign-in, discovery, libraries, settings, and legacy detail dialogs using shared tokens. Keep user-facing copy focused on finding and watching their collection. Show the configured server address with a Change control at sign-in, and collapse advanced library indexing options by default.
+Carry the same neutral surfaces, typography, and Oblecto brand accents through sign-in, discovery, libraries, settings, and legacy detail dialogs using shared tokens. Keep user-facing copy focused on finding and watching their collection. Collapse advanced library indexing options by default.
+
+Center the Oblecto logo above the username and password fields on the plain canvas. Use 48px fields with turquoise focus outlines, a password visibility control and a coral **Sign in** button. Keep the current server visible below the button and open the address editor with **Change**.
 
 ## Detail pages
 

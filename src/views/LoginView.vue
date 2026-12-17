@@ -106,30 +106,13 @@
         Connecting…
       </p>
 
-      <form
+      <LoginForm
         v-else
-        class="login-form"
-        @submit.prevent="submit"
+        :host="host"
+        :logging-in="authStore.loggingIn"
+        @sign-in="submit"
+        @change-server="changeServer"
       >
-        <label>
-          Username
-          <input
-            v-model="credentials.username"
-            type="text"
-            autocomplete="username"
-            autocapitalize="off"
-            spellcheck="false"
-          >
-        </label>
-        <label>
-          Password
-          <input
-            v-model="credentials.password"
-            type="password"
-            autocomplete="current-password"
-          >
-        </label>
-
         <p
           v-if="error"
           class="login-error"
@@ -137,44 +120,25 @@
         >
           {{ error }}
         </p>
+      </LoginForm>
 
-        <button
-          type="submit"
-          :disabled="authStore.loggingIn"
-        >
-          {{ authStore.loggingIn ? 'Signing In…' : 'Sign In' }}
-        </button>
-
-        <details class="server-address">
-          <summary>Server address</summary>
-          <input
-            v-model="host"
-            aria-label="Server address"
-            type="text"
-            inputmode="url"
-            autocapitalize="off"
-            spellcheck="false"
-            @change="loadLoginOptions"
-          >
-        </details>
-
-        <button
-          v-if="hasProfiles"
-          type="button"
-          class="link-button"
-          @click="formChosen = false; error = ''"
-        >
-          Back to profiles
-        </button>
-      </form>
+      <button
+        v-if="hasProfiles"
+        type="button"
+        class="link-button"
+        @click="formChosen = false; error = ''"
+      >
+        Back to profiles
+      </button>
     </div>
   </section>
 </template>
 
 <script setup>
-import { computed, getCurrentInstance, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, getCurrentInstance, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
+import LoginForm from '@/components/system/LoginForm.vue'
 import BrandLogo from '@/components/system/BrandLogo.vue'
 import UserAvatar from '@/components/system/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -186,11 +150,6 @@ const route = useRoute()
 const store = useAppStore()
 const authStore = useAuthStore()
 const vm = getCurrentInstance()
-
-const credentials = reactive({
-  username: '',
-  password: ''
-})
 
 const host = ref(store.host || '')
 const error = ref(route.query.expired ? 'Your session has ended. Please sign in again.' : '')
@@ -209,25 +168,34 @@ const signingInAs = ref(null)
 const hasProfiles = computed(() => loginOptions.value.users.length > 0)
 const showPicker = computed(() => hasProfiles.value && !formChosen.value)
 
+function changeServer (address) {
+  host.value = address
+  error.value = ''
+  loginOptions.value = { local: false, users: [] }
+  loadLoginOptions()
+}
+
 function applyHost () {
   store.updateHost(host.value)
   window.localStorage.setItem('oblecto.host', host.value)
 }
 
 async function loadLoginOptions () {
+  const address = host.value
+  let options
   try {
     if (host.value) applyHost()
 
-    const options = await oblectoClient.getLoginOptions()
-
-    loginOptions.value = { local: Boolean(options?.local), users: Array.isArray(options?.users) ? options.users : [] }
-  } catch (e) {
-    // An older server without the endpoint, or an unreachable one: the form
-    // still works, and reports the real problem when it is submitted.
-    loginOptions.value = { local: false, users: [] }
-  } finally {
-    optionsLoaded.value = true
+    options = await oblectoClient.getLoginOptions()
+  } catch {
+    // Older and unreachable servers fall back to username and password.
+    options = null
   }
+
+  // An earlier server's profiles may arrive after the address changed.
+  if (address !== host.value) return
+  loginOptions.value = { local: Boolean(options?.local), users: Array.isArray(options?.users) ? options.users : [] }
+  optionsLoaded.value = true
 }
 
 async function signIn (credentials, displayName) {
@@ -265,9 +233,9 @@ function describeSignInError (e, fallback, refused) {
   return describeError(e, fallback)
 }
 
-async function submit () {
+async function submit (credentials) {
   try {
-    await signIn({ ...credentials }, credentials.username)
+    await signIn(credentials, credentials.username)
   } catch (e) {
     reportError(e, 'Could not sign in with these details')
   }
@@ -324,15 +292,17 @@ onMounted(loadLoginOptions)
 <style scoped lang="sass">
 .login-page
   min-height: 100vh
+  min-height: 100dvh
   display: grid
   place-items: center
   padding: 32px
 
 .login-panel
-  width: min(420px, 100%)
+  width: min(372px, 100%)
+  min-width: 0
   display: grid
   grid-template-columns: minmax(0, 1fr)
-  gap: 28px
+  gap: 36px
 
   > .brand-logo
     justify-self: center
@@ -357,31 +327,9 @@ onMounted(loadLoginOptions)
   color: var(--color-danger)
   font-size: 0.85rem
   line-height: 1.5
+  overflow-wrap: anywhere
 
-.login-form
-  display: grid
-  gap: 14px
-  padding: 24px
-  border-radius: var(--radius-sm)
-  background: rgba(255, 255, 255, 0.04)
-  border: 1px solid rgba(255, 255, 255, 0.08)
-
-  label
-    display: grid
-    gap: 8px
-    color: var(--color-text-muted)
-
-  button
-    margin-top: 10px
-    min-height: 50px
-    border-radius: var(--radius-sm)
-    border: none
-    background: var(--color-accent)
-    color: #141414
-    font-weight: 800
-    cursor: pointer
-
-.link-button, .login-form .link-button
+.link-button
   justify-self: center
   min-height: 0
   margin-top: 0
@@ -534,29 +482,8 @@ onMounted(loadLoginOptions)
 @media (max-width: 600px)
   .login-page
     padding: 20px
-  .login-form
-    padding: 20px
-    min-width: 0
-    input
-      width: 100%
-      min-width: 0
-</style>
 
-<style scoped lang="sass">
-.server-address
-  color: var(--color-text-faint)
-
-  summary
-    text-align: center
-    font-size: 0.875rem
-    padding: 6px
-    cursor: pointer
-
-    &:hover, &:focus-visible
-      color: var(--color-text)
-
-  input
-    width: 100%
-    margin-top: 8px
-    color: var(--color-text-muted)
+@media (max-height: 550px)
+  .login-panel
+    gap: 20px
 </style>
