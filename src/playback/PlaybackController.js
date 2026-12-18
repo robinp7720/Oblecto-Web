@@ -3,8 +3,14 @@ import Hls from 'hls.js'
 
 export function browserCapabilities(video) {
   const supports = type => !!video.canPlayType(type)
+  // Keep headroom for variable bitrate peaks. Missing estimates stay adaptive.
+  const connection = window.navigator.connection
+  const downlink = connection?.downlink
+  const directPlayBitrate = !connection?.saveData && Number.isFinite(downlink)
+    ? Math.floor(downlink * 600000) : 0
   const hevc = supports('video/mp4; codecs="hvc1.2.4.L153.B0"')
   return {
+    ...(directPlayBitrate > 0 ? { directPlayBitrate } : {}),
     containers: supports('video/mp4; codecs="avc1.4d401f"') ? ['mp4', 'm4v'] : [],
     videoCodecs: [...(supports('video/mp4; codecs="avc1.4d401f"') ? ['h264'] : []), ...(hevc ? ['hevc'] : [])],
     audioCodecs: supports('audio/mp4; codecs="mp4a.40.2"') ? ['aac'] : [],
@@ -92,6 +98,16 @@ export default class PlaybackController {
       video.addEventListener(name, handler)
       this.listeners.push(() => video.removeEventListener(name, handler))
     }
+    let playing = false
+    let lastLevel = 0
+    let loadSeconds = 0
+    const updateQualityCap = () => {
+      if (!this.hls || generation !== this.generation) return
+      // Account for generation (time to first byte) as well as transfer. Allow
+      // downshifts even when there is too little buffer for an upward switch.
+      const ahead = this.telemetry.bufferedSeconds(video) / video.playbackRate
+      this.hls.autoLevelCapping = playing && ahead >= Math.max(3, 1.5 * loadSeconds) ? -1 : lastLevel
+    }
     on('loadedmetadata', () => {
       if (generation !== this.generation) return
       video.currentTime = Math.min(this.session.position || 0, Number.isFinite(video.duration) ? video.duration : this.session.duration)
@@ -104,10 +120,17 @@ export default class PlaybackController {
     on('waiting', () => { this.telemetry.sample(video); this.telemetry.buffering = true; this.emit({ loading: true }); this.report() })
     on('playing', () => {
       if (this.firstPlaybackMs === null) this.firstPlaybackMs = Math.round(performance.now() - this.requestedAt)
-      this.telemetry.sample(video); this.telemetry.hasPlayed = true; this.telemetry.seeking = false; this.telemetry.buffering = false; if (this.hls) this.hls.autoLevelCapping = -1; this.report(); this.autoplay = true; this.emit({ loading: false, paused: false, error: '', blocked: false }) })
+      this.telemetry.sample(video); this.telemetry.hasPlayed = true; this.telemetry.seeking = false; this.telemetry.buffering = false
+      playing = true
+      updateQualityCap()
+      this.report(); this.autoplay = true; this.emit({ loading: false, paused: false, error: '', blocked: false }) })
     on('pause', () => { this.autoplay = false; this.emit({ paused: true }); this.report() })
     on('timeupdate', () => this.telemetry.sample(video))
-    on('seeking', () => { this.telemetry.seeking = true; this.report() })
+    on('seeking', () => {
+      this.telemetry.seeking = true
+      updateQualityCap()
+      this.report()
+    })
     on('ratechange', () => this.report())
     on('seeked', () => this.report())
     on('ended', () => this.report())
@@ -115,10 +138,13 @@ export default class PlaybackController {
     const url = this.client.mediaUrl(this.session.mediaUrl)
     if (this.session.method !== 'direct' && Hls.isSupported()) {
       const policy = { default: { maxTimeToFirstByteMs: 60000, maxLoadTimeMs: 60000, timeoutRetry: { maxNumRetry: 0, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 0, retryDelayMs: 0, maxRetryDelayMs: 0 } } }
-      this.hls = new Hls({ enableWorker: true, lowLatencyMode: false, startLevel: 0, testBandwidth: false, maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 30, manifestLoadPolicy: policy, playlistLoadPolicy: policy, fragLoadPolicy: policy, startPosition: this.session.position || 0 })
-      // Keep the first decoder buffer on one rendition. WebKit can discard
-      // its initial frames if ABR changes resolution before playback begins.
-      this.hls.autoLevelCapping = 0
+      this.hls = new Hls({ enableWorker: true, lowLatencyMode: false, startLevel: 0, testBandwidth: false, abrMaxWithRealBitrate: true, maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 30, manifestLoadPolicy: policy, playlistLoadPolicy: policy, fragLoadPolicy: policy, startPosition: this.session.position || 0 })
+      this.hls.on(Hls.Events.FRAG_BUFFERED, (_event, { frag, stats }) => {
+        if (frag.type !== 'main' || stats.aborted || typeof frag.sn !== 'number') return
+        lastLevel = frag.level
+        loadSeconds = (stats.loading.end - stats.loading.start) / 1000
+        updateQualityCap()
+      })
       this.hls.on(Hls.Events.ERROR, (_event, data) => {
         if (!data.fatal || generation !== this.generation) return
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR && this.networkRetries < 3) {
@@ -134,7 +160,11 @@ export default class PlaybackController {
           this.hls.recoverMediaError()
         } else this.fail('Playback was interrupted. Check your connection and retry.')
       })
-      this.hls.on(Hls.Events.MANIFEST_PARSED, () => { if (this.hls && this.session.subtitleUrl) this.hls.subtitleTrack = 0 })
+      // loadSource resets the cap, including during network retries.
+      this.hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        updateQualityCap()
+        if (this.hls && this.session.subtitleUrl) this.hls.subtitleTrack = 0
+      })
       this.hls.loadSource(url)
       this.hls.attachMedia(video)
     } else {

@@ -48,6 +48,6 @@ See the [frontend repository guide](AGENTS.md) for the source layout and the [de
 
 ## Playback on slow connections
 
-With the default **Auto** setting, adaptive playback starts at the lowest available quality and increases it as bandwidth allows. The server can offer renditions down to 240p. If you’ve saved **Original** or a fixed resolution in your account preferences, the player uses that choice.
+With the default **Auto** setting, compatible files can play directly when the browser reports enough bandwidth and data saving is off. Otherwise adaptive playback starts at the lowest available quality. The player builds a buffer before switching up and can switch down as bandwidth falls. The server can offer renditions down to 240p. If you’ve saved **Original** or a fixed resolution in your account preferences, the player uses that choice.
 
 The player targets 30 seconds of video ahead, caps forward buffering at 60 seconds, and retains 30 seconds behind. Server status can report time spent buffering or stalled, along with queue and generation timing. See the [streaming guide](https://github.com/robinp7720/Oblecto/blob/master/docs/STREAMING.md) for encoder settings and performance measurements.

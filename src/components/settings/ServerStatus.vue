@@ -75,6 +75,12 @@
                 <span class="label">Queue / generation:</span><span class="value">{{ Math.round(session.delivery.queueWaitMs) }} / {{ Math.round(session.delivery.generationMs) }} ms</span>
               </div>
             </template>
+            <div
+              v-if="session.videoEncoder"
+              class="info-row"
+            >
+              <span class="label">Video encoder:</span><span class="value">{{ session.videoEncoder }}</span>
+            </div>
             <div class="info-row">
               <span class="label">Encoding:</span><span class="value">{{ session.encodingSpeed ? `${session.encodingSpeed.toFixed(1)}×` : '—' }}</span>
             </div>
