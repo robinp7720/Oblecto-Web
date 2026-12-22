@@ -82,15 +82,20 @@ export default class PlaybackController {
     this.networkRetries = 0
     this.mediaRecovered = false
     const generation = this.generation
+    const autoCopy = this.autoCopy()
+    const canFallback = this.session.method === 'direct' || autoCopy
+    if (canFallback) this.fellBack = false
+    let slowSegments = 0
     let lastTime = -1
     let lastAdvance = Date.now()
     this.watchdog = setInterval(() => {
+      if (generation !== this.generation) return
       if (video.currentTime !== lastTime || video.ended || (video.paused && !this.autoplay)) {
         lastTime = video.currentTime
         lastAdvance = Date.now()
-      } else if (Date.now() - lastAdvance > (this.session?.method === 'direct' ? 12000 : 60000)) {
+      } else if (Date.now() - lastAdvance > (canFallback ? 12000 : 60000)) {
         clearInterval(this.watchdog)
-        if (this.session?.method === 'direct') this.fallback()
+        if (canFallback) this.fallback()
         else this.fail('Playback stopped making progress. Retry to resume.')
       }
     }, 1000)
@@ -134,19 +139,29 @@ export default class PlaybackController {
     on('ratechange', () => this.report())
     on('seeked', () => this.report())
     on('ended', () => this.report())
-    on('error', () => this.fallback())
+    on('error', () => { if (generation === this.generation) this.fallback() })
     const url = this.client.mediaUrl(this.session.mediaUrl)
     if (this.session.method !== 'direct' && Hls.isSupported()) {
       const policy = { default: { maxTimeToFirstByteMs: 60000, maxLoadTimeMs: 60000, timeoutRetry: { maxNumRetry: 0, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 0, retryDelayMs: 0, maxRetryDelayMs: 0 } } }
       this.hls = new Hls({ enableWorker: true, lowLatencyMode: false, startLevel: 0, testBandwidth: false, abrMaxWithRealBitrate: true, maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 30, manifestLoadPolicy: policy, playlistLoadPolicy: policy, fragLoadPolicy: policy, startPosition: this.session.position || 0 })
       this.hls.on(Hls.Events.FRAG_BUFFERED, (_event, { frag, stats }) => {
-        if (frag.type !== 'main' || stats.aborted || typeof frag.sn !== 'number') return
+        if (generation !== this.generation || frag.type !== 'main' || stats.aborted || typeof frag.sn !== 'number') return
         lastLevel = frag.level
         loadSeconds = (stats.loading.end - stats.loading.start) / 1000
+        // A copy-only playlist has no lower level for hls.js to select.
+        // Fall back before the remaining buffer drains on a sustained slowdown.
+        if (autoCopy && playing && !video.paused && !video.seeking) {
+          slowSegments = loadSeconds * video.playbackRate > frag.duration ? slowSegments + 1 : 0
+          if (slowSegments >= 2 && this.telemetry.bufferedSeconds(video) < 2 * frag.duration) {
+            void this.fallback()
+            return
+          }
+        }
         updateQualityCap()
       })
       this.hls.on(Hls.Events.ERROR, (_event, data) => {
         if (!data.fatal || generation !== this.generation) return
+        if (autoCopy) { void this.fallback(); return }
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR && this.networkRetries < 3) {
           const delay = 1000 * 2 ** this.networkRetries++
           clearTimeout(this.retryTimer)
@@ -180,12 +195,16 @@ export default class PlaybackController {
       video.load()
     }
   }
+  autoCopy() {
+    return this.session?.method === 'remux' && this.request?.options.quality === 'auto' && !this.request.options.forceHls
+  }
   async fallback() {
-    if (!this.request || !this.session || this.session.method !== 'direct' || this.fellBack) {
+    if (!this.request || !this.session || (this.session.method !== 'direct' && !this.autoCopy()) || this.fellBack) {
       this.fail('This media could not be played. Retry playback or select another source.')
       return
     }
     this.fellBack = true
+    this.hls?.stopLoad()
     const video = this.video
     const autoplay = !video.paused || this.autoplay
     const next = await this.open(this.fileId, { ...this.request.options, position: video.currentTime || this.session.position, forceHls: true, quality: 'auto' })
