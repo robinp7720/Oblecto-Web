@@ -1,12 +1,22 @@
 <template>
   <section
     class="shelf"
+    :class="{ panorama }"
     :aria-label="title"
   >
     <div class="heading">
       <div class="heading-copy">
         <component :is="headingTag">
-          {{ title }}
+          <RouterLink
+            v-if="panorama && actionLabel && actionTo"
+            :to="actionTo"
+            :title="actionLabel"
+          >
+            {{ title }}
+          </RouterLink>
+          <template v-else>
+            {{ title }}
+          </template>
         </component>
         <p
           v-if="subtitle"
@@ -17,7 +27,7 @@
       </div>
       <slot name="action">
         <RouterLink
-          v-if="actionLabel && actionTo"
+          v-if="!panorama && actionLabel && actionTo"
           :to="actionTo"
           class="action-link"
         >
@@ -66,6 +76,7 @@
           :item="item"
           :type="type"
           :landscape="type !== 'series'"
+          :panorama="panorama"
         />
       </slot>
     </div>
@@ -77,6 +88,7 @@ import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import MediaCard from '@/components/media/MediaCard.vue'
 import ChevronIcon from '@/components/icons/ChevronIcon.vue'
 const props = defineProps({
+  panorama: Boolean,
   title: { type: String, required: true },
   subtitle: { type: String, default: '' },
   headingTag: { type: String, default: 'h2' },
@@ -190,4 +202,49 @@ onBeforeUnmount(() => observer?.disconnect())
     grid-auto-columns: 72vw
   .row-controls button
     width: 32px
+
+.panorama
+  --cards: 5
+  --gap: 16px
+  .heading
+    min-height: 44px
+    margin-bottom: 4px
+    h2
+      font-size: clamp(1.3125rem, 1.7vw, 1.75rem)
+      letter-spacing: -0.04em
+      a:hover
+        color: var(--color-brand-turquoise)
+  .row-controls
+    gap: 0
+    margin-right: -12px
+    button
+      width: 44px
+      height: 44px
+      border: 0
+      background: transparent
+      &:hover:not(:disabled)
+        color: var(--color-brand-turquoise)
+  .track
+    gap: var(--gap)
+    padding-bottom: 8px
+    &:has(.landscape)
+      grid-auto-columns: calc((100% + var(--gap)) / var(--cards) - var(--gap))
+  @media (max-width: 1130px)
+    --cards: 4
+  @media (max-width: 870px)
+    --cards: 3
+  @media (max-width: 760px)
+    --cards: 2
+    --gap: 12px
+    .heading
+      flex-wrap: nowrap
+      gap: 4px
+      margin-bottom: 0
+      h2
+        font-size: clamp(1rem, 4.85vw, 1.3125rem)
+        overflow-wrap: anywhere
+  @media (max-width: 360px)
+    --gap: 10px
+    .row-controls button:disabled
+      display: none
 </style>

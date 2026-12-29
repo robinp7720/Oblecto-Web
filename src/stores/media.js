@@ -3,6 +3,7 @@ import oblectoClient from '@/oblectoClient'
 import { imageUrl } from '@/utils/media'
 
 const refreshTimers = new WeakMap()
+const maxSpotlights = 5
 const watchCategory = progress => progress >= 0.9 ? 'watched' : progress > 0 ? 'inprogress' : 'unwatched'
 
 function createLibraryState () {
@@ -75,7 +76,7 @@ export const useMediaStore = defineStore('media', {
     watchPending: false,
     home: {
       sections: {},
-      spotlight: null,
+      spotlights: [],
       rails: [],
       loading: false,
       error: null
@@ -123,7 +124,7 @@ export const useMediaStore = defineStore('media', {
       const previous = this.progress[key]
       if (previous && updatedAt <= Date.parse(previous.updatedAt)) return
       this.progress[key] = { ...track, time: Math.max(0, time), progress: Math.max(0, Math.min(1, progress)) }
-      this.selectHomeSpotlight()
+      this.selectHomeSpotlights()
       if (!previous || watchCategory(previous.progress) !== watchCategory(progress)) this.scheduleRefresh('watch')
     },
     applyDevices (devices) {
@@ -181,7 +182,7 @@ export const useMediaStore = defineStore('media', {
       this.$reset()
       this.epoch = epoch
     },
-    selectHomeSpotlight () {
+    selectHomeSpotlights () {
       const sections = this.home.sections
       const priority = ['continue-movies', 'continue-episodes', 'next-episodes']
       // A fallback chosen before watch-history requests finish would flash and
@@ -198,15 +199,28 @@ export const useMediaStore = defineStore('media', {
         const lastWatched = candidate => Date.parse(this.trackFor(candidate.type, candidate.item)?.updatedAt) || 0
         return lastWatched(b) - lastWatched(a)
       })
-      const resume = unfinished[0]
-      const next = sections['next-episodes']?.items?.[0]
-      const movie = sections['recent-movies']?.items?.[0]
-      const series = sections['recent-series']?.items?.[0]
-      this.home.spotlight = resume
-        ? { ...resume, context: 'resume' }
-        : next ? { type: 'episode', item: next, context: 'next' }
-          : movie ? { type: 'movie', item: movie, context: 'new' }
-            : series ? { type: 'series', item: series, context: 'new' } : null
+      // Preserve the history-first ordering even when a title also appears in
+      // recent additions. Only the displayed feature needs full-size artwork.
+      const spotlights = []
+      const add = (type, item, context) => {
+        const key = `${type}:${item.id}`
+        if (!spotlights.some(entry => entry.key === key)) spotlights.push({ key, type, item, context })
+      }
+      for (const { type, item } of unfinished) {
+        if (spotlights.length === maxSpotlights) break
+        add(type, item, 'resume')
+      }
+      for (const [section, type, context] of [
+        ['next-episodes', 'episode', 'next'],
+        ['recent-movies', 'movie', 'new'],
+        ['recent-series', 'series', 'new']
+      ]) {
+        for (const item of sections[section]?.items || []) {
+          if (spotlights.length === maxSpotlights) break
+          add(type, item, context)
+        }
+      }
+      this.home.spotlights = spotlights
     },
     async loadHome (onlyId = null, { silent = false } = {}) {
       const epoch = this.epoch
@@ -230,7 +244,7 @@ export const useMediaStore = defineStore('media', {
           if (id === 'sets') return items.slice(0, 2).map(set => ({ id: `set-${set.id}`, title: set.setName, type, items: set.movies || set.Movies || [] }))
           return [{ id, title, type, items }]
         }).filter(section => section.items.length)
-        this.selectHomeSpotlight()
+        this.selectHomeSpotlights()
       }
       const jobs = definitions.filter(([id]) => !onlyId || id === onlyId).filter(([id]) => {
         if (!this.home.sections[id]?.busy) return true

@@ -24,7 +24,9 @@ Use the CSS variables in `src/App.vue`:
 - Continue Watching Movies and Episodes lead the shelves, followed by Next Up. Resume labels follow the player’s existing completion threshold and show remaining minutes only when duration is known.
 - Below 980px, keep library title search visible and collapse advanced filters behind Filters (N). Selected filters remain removable outside the panel.
 - Home includes Popular Movies and Top Rated Series after recent additions. Shelves load independently and failed sections can be retried while the other shelves stay visible. Pagination failures keep the existing grid.
-- Home features library artwork with dark readability gradients. Use a coral primary Play button and a gray More Info button.
+- Panorama on Home places the header over full-width artwork. The desktop header gains a solid background on scroll. On phones, center the title and actions below the main artwork, hide the synopsis and use a search button.
+- Feature up to five distinct library titles in order of unfinished playback, next episodes and recent additions. Use manual arrows, dots and swipes. Keep episode spoiler preferences and the current device selection when switching. Use a coral primary Play button and a gray More Info button.
+- Home shows five landscape cards per row on wide screens and two on phones. Place the play control, remaining time and progress on the artwork. Keep the title and metadata below it.
 - `MediaShelf` provides horizontal scroll snapping, touch scrolling, keyboard arrows, and previous/next controls with disabled boundary states.
 - Movies and episodes use landscape artwork in shelves; shows retain their posters. Library grids retain poster cards; search results use the same horizontal shelves.
 - Missing movie fanart falls back to the poster, then a title tile. Never fabricate catalog entries.

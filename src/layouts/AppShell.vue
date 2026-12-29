@@ -4,7 +4,10 @@
       class="skip-link"
       href="#main-content"
     >Skip to content</a>
-    <header class="shell-header">
+    <header
+      class="shell-header"
+      :class="{ 'at-top': atTop }"
+    >
       <RouterLink
         :to="{ name: 'Main' }"
         class="brand"
@@ -40,22 +43,27 @@
         role="search"
         @submit.prevent="submitSearch"
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          aria-hidden="true"
-        ><circle
-          cx="10.5"
-          cy="10.5"
-          r="6.5"
-        /><path d="m16 16 5 5" /></svg>
+        <button
+          type="submit"
+          aria-label="Open search"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          ><circle
+            cx="10.5"
+            cy="10.5"
+            r="6.5"
+          /><path d="m16 16 5 5" /></svg>
+        </button>
         <input
           v-model="searchText"
           type="search"
           aria-label="Search movies and shows"
-          placeholder="Titles, movies, shows"
+          placeholder="Search movies &amp; shows"
         >
       </form>
       <RemoteTargetPill />
@@ -238,6 +246,11 @@ const { t } = useI18n()
 const serverSettings = computed(() => canSeeServerSettings(authStore.can))
 const vm = getCurrentInstance()
 const accountMenu = ref(null)
+const atTop = ref(window.scrollY < 8)
+function updateHeader () {
+  atTop.value = window.scrollY < 8
+}
+window.addEventListener('scroll', updateHeader, { passive: true })
 const searchText = ref(String(route.query.q || ''))
 const renaming = ref(false)
 const renameText = ref('')
@@ -294,6 +307,7 @@ window.visualViewport?.addEventListener('resize', positionMenu)
 window.visualViewport?.addEventListener('scroll', positionMenu)
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onOutsidePointer, true)
+  window.removeEventListener('scroll', updateHeader)
   window.removeEventListener('resize', positionMenu)
   window.removeEventListener('scroll', positionMenu, true)
   window.visualViewport?.removeEventListener('resize', positionMenu)
@@ -400,9 +414,19 @@ async function logout () {
   align-items: center
   gap: 10px
   margin-left: auto
-  border: 1px solid #666
-  padding: 7px 10px
+  border: 1px solid #ffffff50
+  border-radius: var(--radius-sm)
+  padding: 9px 10px
+  background: #1116
   width: min(240px, 24vw)
+  button
+    display: grid
+    place-items: center
+    padding: 0
+    background: transparent
+    color: inherit
+    border: 0
+    cursor: pointer
   &:focus-within
     border-color: white
     outline: 1px solid white
@@ -417,7 +441,9 @@ async function logout () {
     border: 0
     border-radius: 0
     background: transparent
-    font-size: 0.8rem
+    font-size: 0.875rem
+    &::placeholder
+      color: #ddd
     &:focus
       box-shadow: none
 
@@ -680,6 +706,57 @@ async function logout () {
     margin-left: 0
   .primary-nav
     order: 4
+
+// Key this to the mounted page so the outgoing header stays in place
+// until the page transition is complete.
+.shell:has(.home) .shell-header
+  padding-inline: max(clamp(20px, 5vw, 80px), var(--safe-left), var(--safe-right))
+  transition: background-color var(--motion-base)
+  &.at-top
+    background: transparent
+  .connection-status:empty
+    display: none
+  .nav-link
+    color: #eee
+    &.router-link-active
+      color: var(--color-brand-turquoise)
+  @media (min-width: 1001px)
+    .primary-nav
+      margin-left: 1.5vw
+      gap: 30px
+    .nav-link
+      font-size: 0.9375rem
+      &::after
+        bottom: -10px
+  @media (max-width: 870px)
+    .search-form
+      order: 0
+      flex: 0 0 44px
+      padding: 0
+      margin-left: auto
+      border: 0
+      background: none
+      button
+        width: 44px
+        height: 44px
+      input
+        display: none
+  @media (max-width: 760px)
+    padding: max(8px, var(--safe-top)) max(20px, var(--safe-right)) 0 max(20px, var(--safe-left))
+    gap: 0 6px
+    .account-menu
+      margin-left: 0
+    .remote-target
+      order: 3
+      max-width: 100%
+    .primary-nav
+      padding: 0
+      gap: 22px
+    .nav-link
+      padding: 14px 0
+      font-size: 0.875rem
+      &::after
+        bottom: 4px
 
 @keyframes account-backdrop-in
   from

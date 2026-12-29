@@ -6,9 +6,9 @@ Oblecto-Web is the browser client for the [Oblecto media server](https://github.
 
 These screenshots show a sample library.
 
-**Home** puts your most recently watched unfinished title in the spotlight. When you’re caught up, it features the next episode or a recent addition to your library.
+**Home** puts your most recently watched unfinished title in the spotlight. When you’re caught up, it features the next episode or a recent addition to your library. Swipe the artwork or use the dots to browse up to five featured titles. On desktop you can also use the arrows. The movie and episode rows show your progress and the time left when the duration is known.
 
-![Home featuring Return of the Jedi above the Recently Added Movies shelf](images/screenshots/home.jpg)
+![Home featuring Blade Runner 2049 above the Continue Watching Movies shelf](images/screenshots/home.jpg)
 
 **Movies** lets you narrow the catalog by genre, person, library, or watch state. Choose **Watchlist** to find titles you’ve saved for later. The same filters are available under **TV Shows**.
 

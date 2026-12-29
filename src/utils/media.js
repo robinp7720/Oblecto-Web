@@ -92,14 +92,15 @@ export function titleForItem (type, item) {
   return item.episodeName || ''
 }
 
-export function subtitleForItem (type, item) {
+export function subtitleForItem (type, item, { compact = false } = {}) {
   if (!item) return null
 
   if (type === 'movie') {
+    const genres = normalizeGenres(item.genre || item.genres).slice(0, 2).join(', ')
     return [
       formatYear(item.releaseDate),
-      formatRuntime(item.runtime),
-      normalizeGenres(item.genre || item.genres).slice(0, 2).join(', ')
+      compact && genres ? null : formatRuntime(item.runtime),
+      genres
     ].filter(Boolean).join(' • ')
   }
 
@@ -216,7 +217,7 @@ export function fileSummary (file) {
 // Shared with the player so labels never promise a resume the player skips.
 export const IGNORE_RESTORE_PROGRESS_THRESHOLD = 0.9
 
-export function playbackLabel (type, item) {
+export function playbackLabel (type, item, { compact = false } = {}) {
   const tracking = (type === 'movie' ? item?.TrackMovies : item?.TrackEpisodes)?.[0]
   const time = Number(tracking?.time)
   const progress = Number(tracking?.progress)
@@ -224,7 +225,8 @@ export function playbackLabel (type, item) {
   if (!(time > 0 && progress >= 0)) return 'Play'
   const duration = Number(item?.Files?.[0]?.duration) || Number(item?.runtime) * 60
   if (!Number.isFinite(duration) || duration <= time) return 'Resume'
-  return `Resume · ${Math.ceil((duration - time) / 60)} min left`
+  const remaining = `${Math.ceil((duration - time) / 60)} min left`
+  return compact ? remaining : `Resume · ${remaining}`
 }
 
 export function ratingLabel (item) {

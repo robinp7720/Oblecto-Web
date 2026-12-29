@@ -1,7 +1,7 @@
 <template>
   <article
     class="media-card"
-    :class="{ landscape }"
+    :class="{ landscape, panorama }"
     data-motion-card
   >
     <div
@@ -28,7 +28,7 @@
           class="artwork-fallback"
         >{{ title }}</span>
         <span
-          v-if="landscape && !hideSpoilers && !imageFailed"
+          v-if="landscape && !panorama && !hideSpoilers && !imageFailed"
           class="artwork-title"
         >{{ title }}</span>
       </RouterLink>
@@ -39,8 +39,13 @@
         :aria-label="`${playLabel} ${title}${remote.isRemote && remote.activeDevice ? ` on ${remote.activeDevice.name}` : ''}`"
         @click="play"
       >
-        <CardPlayIndicator />
+        <PlayIcon v-if="panorama" />
+        <CardPlayIndicator v-else />
       </button>
+      <span
+        v-if="panorama && playLabel.startsWith('Resume')"
+        class="remaining"
+      >{{ playbackLabel(type, trackedItem, { compact: true }) }}</span>
       <div
         v-if="progress > 0"
         class="progress"
@@ -61,7 +66,7 @@
         {{ title }}
       </RouterLink>
       <p
-        v-if="playLabel.startsWith('Resume')"
+        v-if="!panorama && playLabel.startsWith('Resume')"
         class="subtitle"
       >
         {{ playLabel }}
@@ -79,6 +84,7 @@
 <script setup>
 import { useEpisodeSpoilers } from '@/composables/useEpisodeSpoilers'
 import { computed, ref, watch } from 'vue'
+import PlayIcon from '@/components/icons/PlayIcon.vue'
 import CardPlayIndicator from './CardPlayIndicator.vue'
 import { useAppStore } from '@/stores/app'
 import { useMediaStore } from '@/stores/media'
@@ -86,6 +92,7 @@ import { useRemoteStore } from '@/remote/state'
 import { titleForItem, subtitleForItem, progressForItem, playbackLabel } from '@/utils/media'
 
 const props = defineProps({
+  panorama: Boolean,
   landscape: { type: Boolean, default: false },
   item: {
     type: Object,
@@ -106,7 +113,7 @@ const trackedItem = computed(() => media.withProgress(props.type, props.item))
 const spoilers = useEpisodeSpoilers(() => props.item)
 const hideSpoilers = computed(() => props.type === 'episode' && spoilers.hidden.value)
 const title = computed(() => props.type === 'episode' ? spoilers.title.value : titleForItem(props.type, props.item))
-const subtitle = computed(() => subtitleForItem(props.type, props.item))
+const subtitle = computed(() => subtitleForItem(props.type, props.item, { compact: props.panorama }))
 const playLabel = computed(() => playbackLabel(props.type, trackedItem.value))
 const progress = computed(() => progressForItem(props.type, trackedItem.value))
 const host = computed(() => store.host)
@@ -267,4 +274,72 @@ function play () {
 @media (prefers-reduced-motion: reduce)
   .play-button
     transition: none
+
+.panorama
+  .title
+    font-size: 1rem
+    letter-spacing: -0.015em
+    font-weight: 700
+    &:hover
+      color: var(--color-brand-turquoise)
+  .subtitle
+    color: var(--color-text-muted)
+    font-size: 0.8125rem
+  &.landscape .poster-link::after
+    content: ''
+    position: absolute
+    inset: 35% 0 0
+    background: linear-gradient(transparent, #000c)
+  .artwork-fallback
+    font-size: 1rem
+    padding: 8px 10px 38px
+    overflow-wrap: anywhere
+    overflow: hidden
+  .play-button
+    display: grid
+    place-items: center
+    color: white
+    inset: auto auto 4px 3px
+    transform: none
+    opacity: 1
+    pointer-events: auto
+    &:focus-visible
+      outline-offset: -4px
+    &:hover
+      color: var(--color-brand-coral)
+    svg
+      width: 28px
+      height: 28px
+  .remaining
+    position: absolute
+    bottom: 18px
+    right: 12px
+    font-size: 0.8125rem
+    font-weight: bold
+    color: white
+    text-shadow: 0 1px 3px black
+    pointer-events: none
+  @media (max-width: 760px)
+    .title
+      font-size: 0.875rem
+      white-space: normal
+      display: -webkit-box
+      -webkit-line-clamp: 2
+      -webkit-box-orient: vertical
+      line-height: 1.22
+      overflow-wrap: anywhere
+      text-wrap: balance
+    .subtitle, .remaining
+      font-size: 0.75rem
+    .remaining
+      bottom: 14px
+      right: 8px
+    .play-button
+      left: 0
+      bottom: 0
+      svg
+        width: 23px
+        height: 23px
+    .progress
+      height: 3px
 </style>
