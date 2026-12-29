@@ -33,33 +33,52 @@ export default class PlaybackController {
     this.mediaRecovered = false
     this.fellBack = false
     this.progressSerial = Promise.resolve()
-    this.heartbeat = setInterval(() => this.report(), 10000)
+    this.closing = Promise.resolve()
   }
   emit(values) { this.changed(values) }
+  async update(session, options, signal) {
+    try {
+      return await this.client.update(session.sessionId, { ...options, revision: session.revision }, signal)
+    } catch (error) {
+      // The server may have committed the revision even though its reply was
+      // lost. Check once before treating the operation as failed.
+      if (signal.aborted || !['ECONNABORTED', 'ETIMEDOUT', 'ERR_NETWORK'].includes(error.code)) throw error
+      const current = await this.client.get(session.sessionId, signal)
+      if (current.sessionId !== session.sessionId || current.revision !== session.revision + 1) throw error
+      return current
+    }
+  }
   open(fileId, options, requestedAt = performance.now(), restart = false) {
     // A failed create has no session. Retry must still target this file and position.
     this.request = { fileId, options }
+    this.preparation?.abort()
+    this.preparation = new AbortController()
+    const { signal } = this.preparation
+    clearTimeout(this.endTimer)
+    this.endTimer = null
     const generation = ++this.generation
     this.serial = this.serial.catch(() => {}).then(async () => {
       if (generation !== this.generation) return null
-      this.emit({ loading: true, error: '' })
+      this.emit({ loading: true, error: '', blocked: false })
       let next
+      const previous = this.session
       try {
-        if (!restart && this.session && this.fileId === fileId) {
+        if (!restart && previous && this.fileId === fileId) {
           await this.report()
-          next = await this.client.update(this.session.sessionId, { ...options, revision: this.session.revision })
+          if (signal.aborted || this.session !== previous) return null
+          next = await this.update(previous, options, signal)
         } else {
           await this.releaseSession()
-          next = await this.client.create(fileId, options)
+          if (signal.aborted) return null
+          next = await this.client.create(fileId, options, signal)
         }
         if (generation !== this.generation) {
-          await this.client.stop(next.sessionId).catch(() => {})
-          this.session = null
+          if (this.session === previous && previous) await this.releaseSession()
+          else if (next.sessionId !== previous?.sessionId) await this.client.stop(next.sessionId).catch(() => {})
           return null
         }
         if (this.session?.sessionId !== next.sessionId) {
           this.telemetry = new PlaybackTelemetry()
-          this.failureReported = false
           this.requestedAt = requestedAt
           this.firstPlaybackMs = null
         }
@@ -68,8 +87,14 @@ export default class PlaybackController {
         this.emit({ session: next, loading: true })
         return next
       } catch (error) {
-        if (generation === this.generation) this.fail(error.response?.data?.message || error.message || 'Playback could not start.')
+        // A superseded PATCH may still have changed the server revision.
+        // Start fresh rather than issuing another PATCH against stale media.
+        if (signal.aborted) {
+          if (previous && previous === this.session) await this.releaseSession()
+        } else this.fail(error.response?.data?.message || error.message || 'Playback could not start.')
         return null
+      } finally {
+        if (this.preparation?.signal === signal) this.preparation = null
       }
     })
     return this.serial
@@ -78,6 +103,7 @@ export default class PlaybackController {
     if (!this.session || !video) return
     this.detach()
     this.video = video
+    this.heartbeat = setInterval(() => this.report(), 10000)
     this.autoplay = autoplay
     this.networkRetries = 0
     this.mediaRecovered = false
@@ -119,26 +145,44 @@ export default class PlaybackController {
       // `blocked` distinguishes "the browser refused to start" from "the user
       // paused it". Locally they look the same; from another device driving
       // this one they do not, and a refusal there needs saying out loud.
-      if (autoplay) video.play().catch(() => this.emit({ paused: true, loading: false, blocked: true }))
+      if (autoplay) video.play().catch(error => {
+        if (generation !== this.generation || !this.session) return
+        if (error.name === 'NotAllowedError') {
+          this.autoplay = false
+          this.emit({ paused: true, loading: false, blocked: true })
+        } else if (error.name !== 'AbortError') void this.fallback()
+      })
       else video.pause()
     })
+    const resume = () => {
+      clearTimeout(this.endTimer)
+      this.endTimer = null
+    }
     on('waiting', () => { this.telemetry.sample(video); this.telemetry.buffering = true; this.emit({ loading: true }); this.report() })
     on('playing', () => {
+      resume()
       if (this.firstPlaybackMs === null) this.firstPlaybackMs = Math.round(performance.now() - this.requestedAt)
       this.telemetry.sample(video); this.telemetry.hasPlayed = true; this.telemetry.seeking = false; this.telemetry.buffering = false
       playing = true
       updateQualityCap()
       this.report(); this.autoplay = true; this.emit({ loading: false, paused: false, error: '', blocked: false }) })
-    on('pause', () => { this.autoplay = false; this.emit({ paused: true }); this.report() })
+    on('pause', () => { this.autoplay = false; this.emit({ paused: true }); if (!video.ended) this.report() })
     on('timeupdate', () => this.telemetry.sample(video))
     on('seeking', () => {
+      if (video.currentTime < video.duration) resume()
       this.telemetry.seeking = true
       updateQualityCap()
       this.report()
     })
     on('ratechange', () => this.report())
     on('seeked', () => this.report())
-    on('ended', () => this.report())
+    on('ended', () => {
+      if (this.endTimer || generation !== this.generation) return
+      void this.report()
+      // Allow an immediate replay or a seek back, without keeping an ended
+      // session alive indefinitely through heartbeats on an open tab.
+      this.endTimer = setTimeout(() => this.releaseSession(), 30000)
+    })
     on('error', () => { if (generation === this.generation) this.fallback() })
     const url = this.client.mediaUrl(this.session.mediaUrl)
     if (this.session.method !== 'direct' && Hls.isSupported()) {
@@ -222,22 +266,34 @@ export default class PlaybackController {
     return session
   }
   report(failed = false) {
-    if (!this.session || !this.video || this.video.readyState === 0) return Promise.resolve()
+    if (!this.session || this.endTimer) return this.progressSerial
+    const ready = this.video && this.video.readyState > 0
+    if (!ready && !failed) return this.progressSerial
     const session = this.session
-    const body = { revision: session.revision, position: this.video.currentTime, paused: this.video.paused, ...this.telemetry.report(this.video), ...(this.firstPlaybackMs != null ? { firstPlaybackMs: this.firstPlaybackMs } : {}), ...(failed ? { failed: true } : {}) }
+    const body = { revision: session.revision }
+    if (failed) body.failed = true
+    if (ready) {
+      body.position = this.video.currentTime
+      body.paused = this.video.paused
+      Object.assign(body, this.telemetry.report(this.video))
+      if (this.firstPlaybackMs != null) body.firstPlaybackMs = this.firstPlaybackMs
+    }
     this.progressSerial = this.progressSerial.catch(() => {}).then(() => this.client.progress(session.sessionId, body)).catch(error => {
       if (error.response?.status === 404 && this.session === session) this.fail('Playback session expired. Retry to resume.')
     })
     return this.progressSerial
   }
   fail(error) {
-    if (this.session && this.video && this.telemetry && !this.failureReported) { this.failureReported = true; void this.report(true) }
-    this.hls?.stopLoad()
-    clearInterval(this.watchdog)
-    clearTimeout(this.retryTimer)
-    this.emit({ error, loading: false })
+    if (this.session && this.request && this.fileId === this.request.fileId && this.video?.readyState > 0) {
+      this.request.options = { ...this.request.options, position: this.video.currentTime }
+    }
+    void this.releaseSession(true)
+    this.emit({ error, loading: false, paused: true })
   }
   detach() {
+    clearInterval(this.heartbeat)
+    clearTimeout(this.endTimer)
+    this.endTimer = null
     clearInterval(this.watchdog)
     clearTimeout(this.retryTimer)
     this.listeners.splice(0).forEach(remove => remove())
@@ -247,13 +303,23 @@ export default class PlaybackController {
     this.track = null
     if (this.video) { this.video.pause(); this.video.removeAttribute('src'); this.video.load() }
   }
-  async releaseSession() {
-    await this.report()
+  releaseSession(failed = false) {
     const session = this.session
+    if (!session) return this.closing
+    // Sample before the UI can unmount or reset the media element. A second
+    // stop (e.g. unmount during close) shares this final report and DELETE.
+    const saved = this.report(failed)
     this.session = null
     this.detach()
-    if (session) await this.client.stop(session.sessionId).catch(() => {})
+    this.closing = saved.then(() => this.client.stop(session.sessionId)).catch(() => {})
+    return this.closing
   }
-  async stop() { this.request = null; ++this.generation; await this.serial.catch(() => {}); await this.releaseSession(); this.fellBack = false }
-  async destroy() { clearInterval(this.heartbeat); await this.stop() }
+  async stop() {
+    this.request = null
+    ++this.generation
+    this.preparation?.abort()
+    this.fellBack = false
+    await Promise.all([this.serial, this.releaseSession()])
+  }
+  destroy() { return this.stop() }
 }

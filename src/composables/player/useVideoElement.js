@@ -84,6 +84,9 @@ export function useVideoElement (videoRef, { onEnded, onPipEnter, onPipLeave, on
 
   const handlers = {
     timeupdate: video => {
+      // Releasing an ended session resets currentTime as the source is
+      // removed. Keep the end screen and the last real viewing position.
+      if (video.readyState === 0) return
       currentTime.value = video.currentTime || 0
       bufferedEnd.value = readBuffered(video)
       onTimeUpdate?.(video.currentTime || 0)

@@ -569,6 +569,7 @@ function toggleMenu (menu) {
 function togglePlay () {
   if (!hasPlayback.value) return
   if (watchingPrompt.value) return continueWatching()
+  if (ended.value) return watchAgain()
   video.togglePlay(paused.value)
 }
 
@@ -717,9 +718,14 @@ function dismissUpNext () {
   upNextDismissed.value = true
 }
 
-function watchAgain () {
+async function watchAgain () {
   ended.value = false
   countdownCancelled.value = true
+  if (!controller?.session) {
+    resumeAfterStreamChange.value = true
+    if (await updateSession(0)) attachStream()
+    return
+  }
   video.seekTo(0, duration.value)
   void video.play()
 }
@@ -811,9 +817,14 @@ function applyTrackPreferences () {
 
   subtitleMode.value = preferences.subtitleMode
   selectedAudioStreamIndex.value = streamInLanguage(ofType('audio'), preferences.audioLanguage)
+  // An explicit index overrides the server's forced-only selection. When the
+  // file listing lacks dispositions, let the server choose from the probe.
+  const subtitles = ofType('subtitle').filter(stream =>
+    preferences.subtitleMode !== 'forced' || Number(stream.disposition?.forced ?? stream.disposition_forced) === 1
+  )
   selectedSubtitleStreamIndex.value = preferences.subtitleMode === 'off'
     ? null
-    : streamInLanguage(ofType('subtitle'), preferences.subtitleLanguage)
+    : streamInLanguage(subtitles, preferences.subtitleLanguage)
 }
 
 async function selectQuality (value) {
@@ -892,6 +903,7 @@ function userControl (action) {
 
 function resumePlayback () {
   if (watchingPrompt.value) return continueWatching()
+  if (ended.value) return watchAgain()
   return video.play()
 }
 
@@ -913,8 +925,6 @@ function playNext ({ automatic = false } = {}) {
 
 function stopPlaying () {
   void controller?.stop()
-
-  if (videoEl.value) videoEl.value.src = ''
 
   watchingPrompt.value = false
   watchingActivity.reset()
@@ -1051,7 +1061,9 @@ watch(playing, async newState => {
   nextEpisode.value = null
 
   if (!newState?.entity) {
-    void controller?.stop()
+    // Logout and source changes can clear the store independently of the
+    // Close button, including while a session request is still in flight.
+    if (controller?.request) void controller.stop()
     mediaSession.setPlaybackState('none')
     return
   }
@@ -1075,6 +1087,7 @@ watch(playing, async newState => {
   resumeAfterStreamChange.value = true
 
   if (await updateSession(initialProgress.value, newState.requestedAt)) attachStream()
+  if (playing.value !== newState) return
 
   mediaSession.setMetadata({
     title: newState.title,
