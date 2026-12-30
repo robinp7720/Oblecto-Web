@@ -1,6 +1,16 @@
 import PlaybackTelemetry from './PlaybackTelemetry.js'
 import Hls from 'hls.js'
 
+function supportsNativeHls(video) {
+  return !!(video.canPlayType('application/vnd.apple.mpegurl') || video.canPlayType('application/x-mpegURL'))
+}
+
+function isAppleMobile() {
+  // iPadOS can request desktop sites and identify itself as a Mac.
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 1 && (navigator.platform === 'MacIntel' || /Macintosh/.test(navigator.userAgent)))
+}
+
 export function browserCapabilities(video) {
   const supports = type => !!video.canPlayType(type)
   // Keep headroom for variable bitrate peaks. Missing estimates stay adaptive.
@@ -17,7 +27,7 @@ export function browserCapabilities(video) {
     profiles: ['Baseline', 'Constrained Baseline', 'Main', 'High', ...(hevc ? ['Main 10'] : [])],
     maxLevel: hevc ? 153 : 51, maxBitDepth: hevc ? 10 : 8, maxAudioChannels: 2, maxHeight: 2160,
     hdr: hevc && !!window.matchMedia?.('(dynamic-range: high)').matches, nativeTracks: false,
-    hls: Hls.isSupported() || supports('application/vnd.apple.mpegurl')
+    hls: Hls.isSupported() || supportsNativeHls(video)
   }
 }
 
@@ -99,7 +109,7 @@ export default class PlaybackController {
     })
     return this.serial
   }
-  attach(video, autoplay = true) {
+  attach(video, autoplay = true, recoveringNative = false) {
     if (!this.session || !video) return
     this.detach()
     this.video = video
@@ -109,7 +119,13 @@ export default class PlaybackController {
     this.mediaRecovered = false
     const generation = this.generation
     const autoCopy = this.autoCopy()
-    const canFallback = this.session.method === 'direct' || autoCopy
+    const direct = this.session.method === 'direct'
+    // iPad Safari can advertise both native HLS and Managed Media Source.
+    // Give its native player the playlist before trying a JS-managed buffer.
+    const nativeFirst = !direct && !recoveringNative && isAppleMobile() && supportsNativeHls(video)
+    const recoverNative = nativeFirst && this.session.method === 'transcode' &&
+      (Hls.isSupported() || this.request?.options.quality === 'auto')
+    const canFallback = direct || autoCopy || recoverNative
     if (canFallback) this.fellBack = false
     let slowSegments = 0
     let lastTime = -1
@@ -121,7 +137,7 @@ export default class PlaybackController {
         lastAdvance = Date.now()
       } else if (Date.now() - lastAdvance > (canFallback ? 12000 : 60000)) {
         clearInterval(this.watchdog)
-        if (canFallback) this.fallback()
+        if (canFallback) this.fallback(recoverNative)
         else this.fail('Playback stopped making progress. Retry to resume.')
       }
     }, 1000)
@@ -139,20 +155,33 @@ export default class PlaybackController {
       const ahead = this.telemetry.bufferedSeconds(video) / video.playbackRate
       this.hls.autoLevelCapping = playing && ahead >= Math.max(3, 1.5 * loadSeconds) ? -1 : lastLevel
     }
-    on('loadedmetadata', () => {
-      if (generation !== this.generation) return
-      video.currentTime = Math.min(this.session.position || 0, Number.isFinite(video.duration) ? video.duration : this.session.duration)
+    let waitingToResume = false
+    const resumePlayback = () => {
+      waitingToResume = false
+      clearTimeout(this.resumeTimer)
+      if (generation !== this.generation || !this.session) return
       // `blocked` distinguishes "the browser refused to start" from "the user
       // paused it". Locally they look the same; from another device driving
       // this one they do not, and a refusal there needs saying out loud.
-      if (autoplay) video.play().catch(error => {
+      video.play().catch(error => {
         if (generation !== this.generation || !this.session) return
         if (error.name === 'NotAllowedError') {
           this.autoplay = false
           this.emit({ paused: true, loading: false, blocked: true })
-        } else if (error.name !== 'AbortError') void this.fallback()
+        } else if (error.name !== 'AbortError') void this.fallback(recoverNative)
       })
-      else video.pause()
+    }
+    on('loadedmetadata', () => {
+      if (generation !== this.generation) return
+      const position = Math.min(this.session.position || 0, Number.isFinite(video.duration) ? video.duration : this.session.duration)
+      if (!nativeFirst || Math.abs(video.currentTime - position) > 0.01) video.currentTime = position
+      if (!autoplay) video.pause()
+      else if (recoveringNative && this.hls && this.telemetry.bufferedSeconds(video) < 3) {
+        // A resume just before a boundary may have only milliseconds left
+        // in its first segment. Give the next segment a chance to arrive.
+        waitingToResume = true
+        this.resumeTimer = setTimeout(resumePlayback, 6000)
+      } else resumePlayback()
     })
     const resume = () => {
       clearTimeout(this.endTimer)
@@ -160,13 +189,22 @@ export default class PlaybackController {
     }
     on('waiting', () => { this.telemetry.sample(video); this.telemetry.buffering = true; this.emit({ loading: true }); this.report() })
     on('playing', () => {
+      waitingToResume = false
+      clearTimeout(this.resumeTimer)
       resume()
       if (this.firstPlaybackMs === null) this.firstPlaybackMs = Math.round(performance.now() - this.requestedAt)
       this.telemetry.sample(video); this.telemetry.hasPlayed = true; this.telemetry.seeking = false; this.telemetry.buffering = false
       playing = true
       updateQualityCap()
       this.report(); this.autoplay = true; this.emit({ loading: false, paused: false, error: '', blocked: false }) })
-    on('pause', () => { this.autoplay = false; this.emit({ paused: true }); if (!video.ended) this.report() })
+    on('pause', () => {
+      if (video.error) return
+      waitingToResume = false
+      clearTimeout(this.resumeTimer)
+      this.autoplay = false
+      this.emit({ paused: true })
+      if (!video.ended) this.report()
+    })
     on('timeupdate', () => this.telemetry.sample(video))
     on('seeking', () => {
       if (video.currentTime < video.duration) resume()
@@ -183,13 +221,14 @@ export default class PlaybackController {
       // session alive indefinitely through heartbeats on an open tab.
       this.endTimer = setTimeout(() => this.releaseSession(), 30000)
     })
-    on('error', () => { if (generation === this.generation) this.fallback() })
+    on('error', () => { if (generation === this.generation) this.fallback(recoverNative) })
     const url = this.client.mediaUrl(this.session.mediaUrl)
-    if (this.session.method !== 'direct' && Hls.isSupported()) {
+    if (!direct && !nativeFirst && Hls.isSupported()) {
       const policy = { default: { maxTimeToFirstByteMs: 60000, maxLoadTimeMs: 60000, timeoutRetry: { maxNumRetry: 0, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 0, retryDelayMs: 0, maxRetryDelayMs: 0 } } }
-      this.hls = new Hls({ enableWorker: true, lowLatencyMode: false, startLevel: 0, testBandwidth: false, abrMaxWithRealBitrate: true, maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 30, manifestLoadPolicy: policy, playlistLoadPolicy: policy, fragLoadPolicy: policy, startPosition: this.session.position || 0 })
+      this.hls = new Hls({ preferManagedMediaSource: !recoveringNative, enableWorker: true, lowLatencyMode: false, startLevel: 0, testBandwidth: false, abrMaxWithRealBitrate: true, maxBufferLength: 30, maxMaxBufferLength: 60, backBufferLength: 30, manifestLoadPolicy: policy, playlistLoadPolicy: policy, fragLoadPolicy: policy, startPosition: this.session.position || 0 })
       this.hls.on(Hls.Events.FRAG_BUFFERED, (_event, { frag, stats }) => {
         if (generation !== this.generation || frag.type !== 'main' || stats.aborted || typeof frag.sn !== 'number') return
+        if (waitingToResume && (this.telemetry.bufferedSeconds(video) >= 3 || frag.end >= this.session.duration - 0.01)) resumePlayback()
         lastLevel = frag.level
         loadSeconds = (stats.loading.end - stats.loading.start) / 1000
         // A copy-only playlist has no lower level for hls.js to select.
@@ -227,8 +266,9 @@ export default class PlaybackController {
       this.hls.loadSource(url)
       this.hls.attachMedia(video)
     } else {
-      video.src = url
-      if (this.session.method === 'direct' && this.session.subtitleUrl) {
+      // Tell Safari where to start before it buffers the beginning of a long movie.
+      video.src = nativeFirst && this.session.position > 0 ? `${url}#t=${this.session.position}` : url
+      if (direct && this.session.subtitleUrl) {
         this.track = document.createElement('track')
         this.track.kind = 'subtitles'
         this.track.label = 'Subtitles'
@@ -242,8 +282,8 @@ export default class PlaybackController {
   autoCopy() {
     return this.session?.method === 'remux' && this.request?.options.quality === 'auto' && !this.request.options.forceHls
   }
-  async fallback() {
-    if (!this.request || !this.session || (this.session.method !== 'direct' && !this.autoCopy()) || this.fellBack) {
+  async fallback(recoverNative = false) {
+    if (!this.request || !this.session || (!recoverNative && this.session.method !== 'direct' && !this.autoCopy()) || this.fellBack) {
       this.fail('This media could not be played. Retry playback or select another source.')
       return
     }
@@ -251,8 +291,13 @@ export default class PlaybackController {
     this.hls?.stopLoad()
     const video = this.video
     const autoplay = !video.paused || this.autoplay
-    const next = await this.open(this.fileId, { ...this.request.options, position: video.currentTime || this.session.position, forceHls: true, quality: 'auto' })
-    if (next) this.attach(video, autoplay)
+    // A native Auto failure gets one single-rendition retry, without an
+    // adaptive switch at the next segment. Keep explicit quality choices.
+    const options = this.request.options
+    const quality = recoverNative ? (options.quality === 'auto' ? 480 : options.quality) : 'auto'
+    const position = video.currentTime || this.session.position
+    const next = await this.open(this.fileId, { ...options, position, forceHls: true, quality })
+    if (next) this.attach(video, autoplay, recoverNative)
   }
   async retry(video = this.video) {
     if (!this.request || !video) return
@@ -296,6 +341,7 @@ export default class PlaybackController {
     this.endTimer = null
     clearInterval(this.watchdog)
     clearTimeout(this.retryTimer)
+    clearTimeout(this.resumeTimer)
     this.listeners.splice(0).forEach(remove => remove())
     this.hls?.destroy()
     this.hls = null
